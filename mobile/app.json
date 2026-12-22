@@ -1,0 +1,41 @@
+{
+  "expo": {
+    "name": "TalkPeak",
+    "slug": "talkpeak",
+    "scheme": "talkpeak",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FAF9F5",
+      "dark": { "image": "./assets/splash-icon.png", "backgroundColor": "#1F1E1D" }
+    },
+    "ios": {
+      "bundleIdentifier": "app.talkpeak.mobile",
+      "supportsTablet": true,
+      "deploymentTarget": "15.1",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "TalkPeak listens while you hold the mic button and turns your voice into text.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "app.talkpeak.mobile",
+      "minSdkVersion": 26,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#C96442"
+      },
+      "permissions": ["android.permission.RECORD_AUDIO"],
+      "edgeToEdgeEnabled": true
+    },
+    "plugins": [
+      ["expo-audio", { "microphonePermission": "TalkPeak listens while you hold the mic button and turns your voice into text." }],
+      "expo-secure-store"
+    ]
+  }
+}

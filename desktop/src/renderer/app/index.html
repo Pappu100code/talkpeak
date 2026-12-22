@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>TalkPeak</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="titlebar" id="titlebar">
+    <div class="tb-brand"><img src="logo.svg" alt=""><span>TalkPeak</span></div>
+    <div class="tb-status" id="tb-status" data-status="ready" title="TalkPeak status">
+      <span class="tb-dot" aria-hidden="true"></span>
+      <span class="tb-label" id="tb-label">Ready</span>
+    </div>
+  </header>
+
+  <div class="app">
+    <section id="view-setup" class="fullscreen hidden">
+      <div class="setup-card">
+        <ol class="steps" id="setup-steps">
+          <li data-step="1">Set up</li>
+          <li data-step="2">Permissions</li>
+          <li data-step="3">Try it</li>
+        </ol>
+
+        <div data-step-panel="1">
+          <h1>Welcome to TalkPeak</h1>
+          <p class="muted">Your name, where the AI runs, and a key. That's it.</p>
+
+          <label for="setup-name">What should we call you?</label>
+          <input id="setup-name" type="text" maxlength="60" autocomplete="nickname" placeholder="Your name">
+
+          <div id="setup-provider"></div>
+        </div>
+
+        <div data-step-panel="2" class="hidden">
+          <h1>Two quick permissions</h1>
+          <p class="muted">TalkPeak needs these to hear you and type for you.</p>
+          <div class="perm">
+            <div><strong>Microphone</strong><p class="muted">Only used while you're dictating.</p></div>
+            <span class="chip" id="perm-mic">Checking…</span>
+            <button class="btn ghost" id="perm-mic-btn" type="button">Allow</button>
+          </div>
+          <div class="perm" id="perm-ax-row">
+            <div><strong>Accessibility</strong><p class="muted">Lets TalkPeak notice your shortcut and type into other apps. Turn it on in System Settings, then come back.</p></div>
+            <span class="chip" id="perm-ax">Checking…</span>
+            <button class="btn ghost" id="perm-ax-btn" type="button">Open settings</button>
+          </div>
+          <p class="alert warn hidden" id="perm-wayland">You're on Wayland. Global shortcuts and typing into other apps need an X11 session. Use the Flow Bar button or log in with "Ubuntu on Xorg".</p>
+          <div class="row end"><button class="btn primary" id="setup-next-2" type="button">Continue</button></div>
+        </div>
+
+        <div data-step-panel="3" class="hidden">
+          <h1>Try it now</h1>
+          <p class="muted">Click in the box, <strong>hold <span class="keycap" id="setup-holdkey">Right Ctrl</span></strong>, say something and let go.</p>
+          <textarea id="setup-try" rows="5" placeholder="Your words will appear here…"></textarea>
+          <p class="muted small">You can change every shortcut later in Settings → Shortcuts, including mouse buttons.</p>
+          <div class="row end"><button class="btn primary" id="setup-finish" type="button">Start using TalkPeak</button></div>
+        </div>
+      </div>
+    </section>
+
+    <div id="shell" class="shell hidden">
+      <aside class="sidebar">
+        <nav id="nav">
+          <a href="#" data-view="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>Home</a>
+          <a href="#" data-view="insights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4M12 16V7M17 16v-6"/></svg>Insights</a>
+          <a href="#" data-view="dictionary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11"/></svg>Dictionary</a>
+          <a href="#" data-view="snippets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>Snippets</a>
+          <a href="#" data-view="style"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg>Style</a>
+          <a href="#" data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</a>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="usage-panel">
+            <div class="use-today" id="use-today"></div>
+            <div class="use-rate hidden" id="use-rate">
+              <div class="use-rate-label" id="use-rate-label"></div>
+              <div class="use-meter"><i id="use-rate-bar"></i></div>
+              <div class="use-rate-reset" id="use-rate-reset"></div>
+            </div>
+          </div>
+          <button class="me" id="me" type="button" title="Edit name and model">
+            <span class="avatar" id="me-avatar">T</span>
+            <span class="me-text"><span class="me-name" id="me-name">You</span><span class="me-sub" id="me-sub"></span></span>
+          </button>
+        </div>
+      </aside>
+
+      <main class="content" id="content">
+        <section id="view-home" class="view">
+          <header class="view-head">
+            <h1 id="home-title">Home</h1>
+            <p class="muted">Your recent dictations.</p>
+          </header>
+          <div class="howto">
+            <div><span class="keycap" id="home-holdkey">Right Ctrl</span><span>Hold to talk</span></div>
+            <div><span class="keycap" id="home-toggle">Ctrl + Shift + Space</span><span>Hands-free on / off</span></div>
+            <div><span class="keycap" id="home-command">Alt + Shift + Space</span><span>Edit selected text</span></div>
+            <div><span class="keycap">Esc</span><span>Cancel</span></div>
+          </div>
+          <div class="stats">
+            <div class="card"><div class="label">This week</div><div class="big" id="stat-week">0</div><div class="muted small">words</div></div>
+            <div class="card"><div class="label">All time</div><div class="big" id="stat-total">0</div><div class="muted small">words dictated</div></div>
+            <div class="card"><div class="label">Time saved</div><div class="big" id="stat-saved">0 min</div><div class="muted small">vs. typing at 40 wpm</div></div>
+          </div>
+          <div class="row between section-row">
+            <h2>History</h2>
+            <div class="row">
+              <input id="history-search" type="search" placeholder="Search" aria-label="Search history">
+              <button class="btn ghost" id="history-export" type="button">Copy all</button>
+              <button class="btn ghost" id="history-clear" type="button">Clear</button>
+            </div>
+          </div>
+          <p class="muted small hidden" id="history-off"></p>
+          <ul class="history" id="history"></ul>
+          <p class="empty hidden" id="history-empty">Your dictations will show up here.</p>
+        </section>
+
+        <section id="view-insights" class="view hidden">
+          <header class="view-head">
+            <h1>Insights</h1>
+            <p class="muted">How you've been using your voice.</p>
+          </header>
+          <div class="stats ins-stats">
+            <div class="card"><div class="label">Words dictated</div><div class="big" id="ins-words">0</div><div class="muted small" id="ins-words-sub">all time</div></div>
+            <div class="card"><div class="label">Speaking speed</div><div class="big" id="ins-wpm">–</div><div class="muted small">words per minute</div></div>
+            <div class="card"><div class="label">Streak</div><div class="big" id="ins-streak">0</div><div class="muted small" id="ins-streak-sub">days in a row</div></div>
+            <div class="card"><div class="label">Time saved</div><div class="big" id="ins-saved">0 min</div><div class="muted small">vs. typing at 40 wpm</div></div>
+          </div>
+          <div class="card">
+            <div class="row between"><h2>Last 14 days</h2><span class="muted small" id="ins-range"></span></div>
+            <div class="ins-chart" id="ins-chart"></div>
+          </div>
+          <div class="ins-grid">
+            <div class="card">
+              <h2>Top apps</h2>
+              <ul class="ins-bars" id="ins-apps"></ul>
+              <p class="muted small hidden" id="ins-apps-empty">Apps you dictate into show up here.</p>
+            </div>
+            <div class="card">
+              <h2>Where you write</h2>
+              <ul class="ins-bars" id="ins-cats"></ul>
+              <p class="muted small hidden" id="ins-cats-empty">Email, chat, docs and code show up here.</p>
+            </div>
+          </div>
+          <p class="muted small ins-note" id="ins-note"></p>
+        </section>
+
+        <section id="view-dictionary" class="view hidden">
+          <header class="view-head">
+            <h1>Dictionary</h1>
+            <p class="muted">Names, brands and jargon TalkPeak should always spell your way.</p>
+          </header>
+          <form class="row" id="dict-form">
+            <input id="dict-input" type="text" maxlength="100" placeholder="e.g. Anjali, Kubernetes, TalkPeak" aria-label="New word">
+            <button class="btn primary" type="submit">Add</button>
+          </form>
+          <div id="dict-error" class="alert err hidden" role="alert"></div>
+          <div class="chips" id="dict-list"></div>
+          <p class="empty hidden" id="dict-empty">No words yet.</p>
+        </section>
+
+        <section id="view-snippets" class="view hidden">
+          <header class="view-head">
+            <h1>Snippets</h1>
+            <p class="muted">Say a short phrase and TalkPeak types the full text. For example, "my calendar link".</p>
+          </header>
+          <form class="card" id="snip-form">
+            <label for="snip-trigger">When I say</label>
+            <input id="snip-trigger" type="text" maxlength="60" placeholder="my calendar link">
+            <label for="snip-expansion">Type this</label>
+            <textarea id="snip-expansion" rows="3" maxlength="4000" placeholder="https://cal.com/you/30min"></textarea>
+            <div id="snip-error" class="alert err hidden" role="alert"></div>
+            <div class="row end"><button class="btn primary" type="submit">Save snippet</button></div>
+          </form>
+          <ul class="list" id="snip-list"></ul>
+          <p class="empty hidden" id="snip-empty">No snippets yet.</p>
+        </section>
+
+        <section id="view-style" class="view hidden">
+          <header class="view-head">
+            <h1>Style</h1>
+            <p class="muted">TalkPeak changes its tone depending on the kind of app you're typing in.</p>
+          </header>
+          <div class="style-grid" id="style-grid"></div>
+          <div class="card examples">
+            <div><strong>Formal</strong><p>Hey, are you free for lunch tomorrow? Let's do 12 if that works for you.</p></div>
+            <div><strong>Casual</strong><p>Hey, are you free for lunch tomorrow? Let's do 12 if that works.</p></div>
+            <div><strong>Very casual</strong><p>hey are you free for lunch tomorrow? let's do 12 if that works</p></div>
+          </div>
+        </section>
+
+        <section id="view-settings" class="view hidden">
+          <header class="view-head"><h1>Settings</h1></header>
+          <div class="tabs" role="tablist" id="settings-tabs">
+            <button type="button" role="tab" data-tab="general" class="active">General</button>
+            <button type="button" role="tab" data-tab="ai">AI &amp; models</button>
+            <button type="button" role="tab" data-tab="shortcuts">Shortcuts</button>
+            <button type="button" role="tab" data-tab="appearance">Appearance</button>
+            <button type="button" role="tab" data-tab="permissions">Permissions</button>
+          </div>
+
+          <div class="tab-panel" data-tab-panel="general">
+            <div class="card">
+              <div class="setting">
+                <div><h3>Your name</h3><p>Shown on the home screen.</p></div>
+                <div class="row"><input id="set-name" type="text" maxlength="60" class="w-200"><button class="btn ghost" id="set-name-save" type="button">Save</button></div>
+              </div>
+              <div class="setting">
+                <div><h3>Microphone</h3><p>Which input TalkPeak listens to.</p></div>
+                <select id="set-mic"><option value="default">System default</option></select>
+              </div>
+              <div class="setting">
+                <div><h3>Spoken language</h3><p>Auto-detect works well; pick one if you only speak one language.</p></div>
+                <select id="set-language"></select>
+              </div>
+              <div class="setting">
+                <div><h3>Sounds</h3><p>A soft tone when dictation starts and stops.</p></div>
+                <label class="switch"><input type="checkbox" id="set-sounds"><span></span></label>
+              </div>
+              <div class="setting">
+                <div><h3>Open at login</h3><p>Start TalkPeak in the background when you log in.</p></div>
+                <label class="switch"><input type="checkbox" id="set-login"><span></span></label>
+              </div>
+              <div class="setting">
+                <div><h3>Keep history</h3><p>Save dictations on this computer so you can find them later.</p></div>
+                <label class="switch"><input type="checkbox" id="set-history"><span></span></label>
+              </div>
+              <div class="setting">
+                <div><h3>Automatic updates</h3><p>Download new versions from GitHub in the background.</p></div>
+                <label class="switch"><input type="checkbox" id="set-autoupdate"><span></span></label>
+              </div>
+            </div>
+            <p class="muted tiny" id="app-version"></p>
+          </div>
+
+          <div class="tab-panel hidden" data-tab-panel="ai">
+            <div class="card">
+              <h2>Provider and models</h2>
+              <div id="settings-provider"></div>
+            </div>
+            <div class="card">
+              <h2>Output</h2>
+              <div class="setting">
+                <div><h3>Type my words in</h3><p>Pick a language to translate as you speak.</p></div>
+                <select id="set-output"></select>
+              </div>
+              <label for="set-custom">Custom instructions</label>
+              <textarea id="set-custom" rows="3" maxlength="1000" placeholder="e.g. Use British spelling. Never use exclamation marks. Write numbers as digits."></textarea>
+              <div class="row end"><span class="muted small" id="custom-saved"></span><button class="btn ghost" id="set-custom-save" type="button">Save</button></div>
+            </div>
+            <div class="card">
+              <div class="setting">
+                <div><h3>Remove API key</h3><p>Deletes the key from this computer. Dictation stops until you add one.</p></div>
+                <button class="btn ghost danger-text" id="prov-remove" type="button">Remove key</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tab-panel hidden" data-tab-panel="shortcuts">
+            <div class="card">
+              <p class="muted small">Click <strong>Change</strong>, then press the key, key combination or mouse button you want. One key (Right Ctrl, F13), several keys together, or a mouse side button all work.</p>
+              <div class="setting shortcut" data-binding="hold">
+                <div><h3>Push to talk</h3><p>Hold to say something short. Let go to type it.</p></div>
+                <div class="binding">
+                  <span class="keycap big" data-binding-label>—</span>
+                  <button class="btn ghost" type="button" data-binding-change>Change</button>
+                  <button class="btn ghost icon-only" type="button" data-binding-clear title="Turn off" aria-label="Turn off"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+              </div>
+              <div class="setting shortcut" data-binding="toggle">
+                <div><h3>Hands-free mode</h3><p>Press once to start dictating and again to stop.</p></div>
+                <div class="binding">
+                  <span class="keycap big" data-binding-label>—</span>
+                  <button class="btn ghost" type="button" data-binding-change>Change</button>
+                  <button class="btn ghost icon-only" type="button" data-binding-clear title="Turn off" aria-label="Turn off"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div><h3>Double tap for hands-free</h3><p>Tap push to talk twice to start hands-free. Tap it once more to finish.</p></div>
+                <label class="switch"><input type="checkbox" id="set-doubletap"><span></span></label>
+              </div>
+              <div class="setting shortcut" data-binding="enter">
+                <div><h3>Press Enter</h3><p>Sends Enter from a mouse button or another key, so you can send messages faster.</p></div>
+                <div class="binding">
+                  <span class="keycap big" data-binding-label>—</span>
+                  <button class="btn ghost" type="button" data-binding-change>Change</button>
+                  <button class="btn ghost icon-only" type="button" data-binding-clear title="Turn off" aria-label="Turn off"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+              </div>
+              <div class="setting shortcut" data-binding="command">
+                <div><h3>Command mode</h3><p>Select text and say how to change it. With nothing selected, it writes new text.</p></div>
+                <div class="binding">
+                  <span class="keycap big" data-binding-label>—</span>
+                  <button class="btn ghost" type="button" data-binding-change>Change</button>
+                  <button class="btn ghost icon-only" type="button" data-binding-clear title="Turn off" aria-label="Turn off"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+              </div>
+              <div class="setting shortcut" data-binding="pasteLast">
+                <div><h3>Paste last transcript</h3><p>Paste the last thing you dictated.</p></div>
+                <div class="binding">
+                  <span class="keycap big" data-binding-label>—</span>
+                  <button class="btn ghost" type="button" data-binding-change>Change</button>
+                  <button class="btn ghost icon-only" type="button" data-binding-clear title="Turn off" aria-label="Turn off"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+              </div>
+              <div class="setting shortcut" data-binding="copyLast">
+                <div><h3>Copy last transcript</h3><p>Copy the last thing you dictated.</p></div>
+                <div class="binding">
+                  <span class="keycap big" data-binding-label>—</span>
+                  <button class="btn ghost" type="button" data-binding-change>Change</button>
+                  <button class="btn ghost icon-only" type="button" data-binding-clear title="Turn off" aria-label="Turn off"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                </div>
+              </div>
+              <div class="setting shortcut">
+                <div><h3>Cancel</h3><p>Stop a dictation and dismiss messages.</p></div>
+                <div class="binding">
+                  <span class="keycap big">Esc</span>
+                  <span class="binding-fixed muted small">Always on</span>
+                </div>
+              </div>
+              <div id="shortcut-error" class="alert err hidden" role="alert"></div>
+              <div class="row end"><button class="btn ghost" id="shortcuts-reset" type="button">Reset to defaults</button></div>
+            </div>
+            <div class="card tip">
+              <strong>Tips</strong>
+              <ul>
+                <li>Right-side modifier keys (Right Ctrl, Right Alt / Option) are easy to hold and don't type anything.</li>
+                <li>Mouse side buttons (back / forward) work well if you dictate a lot.</li>
+                <li>Esc always cancels a dictation in progress.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="tab-panel hidden" data-tab-panel="appearance">
+            <div class="card">
+              <div class="setting">
+                <div><h3>Theme</h3><p>Match your system, or pick one.</p></div>
+                <div class="segmented" id="set-theme">
+                  <button type="button" data-value="system">System</button>
+                  <button type="button" data-value="light">Light</button>
+                  <button type="button" data-value="dark">Dark</button>
+                </div>
+              </div>
+              <div class="setting">
+                <div><h3>Accent colour</h3><p>Used for buttons and the Flow Bar.</p></div>
+                <div class="swatches" id="set-accent">
+                  <button type="button" data-value="clay" title="Clay" aria-label="Clay"></button>
+                  <button type="button" data-value="ocean" title="Ocean" aria-label="Ocean"></button>
+                  <button type="button" data-value="forest" title="Forest" aria-label="Forest"></button>
+                  <button type="button" data-value="plum" title="Plum" aria-label="Plum"></button>
+                  <button type="button" data-value="graphite" title="Graphite" aria-label="Graphite"></button>
+                </div>
+              </div>
+            </div>
+            <div class="card">
+              <h2>Flow Bar</h2>
+              <div class="setting">
+                <div><h3>Position</h3><p>Click where the bar should sit on your screen.</p></div>
+                <div class="screen-picker" id="set-position" aria-label="Flow Bar position">
+                  <button type="button" data-value="top-left" aria-label="Top left"></button>
+                  <button type="button" data-value="top-center" aria-label="Top centre"></button>
+                  <button type="button" data-value="top-right" aria-label="Top right"></button>
+                  <button type="button" data-value="middle-left" aria-label="Middle left"></button>
+                  <span class="screen-center"></span>
+                  <button type="button" data-value="middle-right" aria-label="Middle right"></button>
+                  <button type="button" data-value="bottom-left" aria-label="Bottom left"></button>
+                  <button type="button" data-value="bottom-center" aria-label="Bottom centre"></button>
+                  <button type="button" data-value="bottom-right" aria-label="Bottom right"></button>
+                </div>
+              </div>
+              <div class="setting">
+                <div><h3>Size</h3></div>
+                <div class="segmented" id="set-size">
+                  <button type="button" data-value="small">Small</button>
+                  <button type="button" data-value="medium">Medium</button>
+                  <button type="button" data-value="large">Large</button>
+                </div>
+              </div>
+              <div class="setting">
+                <div><h3>Distance from edge</h3><p><span id="margin-value">12</span> px</p></div>
+                <input type="range" id="set-margin" min="0" max="120" step="2">
+              </div>
+              <div class="setting">
+                <div><h3>Show on</h3></div>
+                <select id="set-screen">
+                  <option value="cursor">The screen with my mouse</option>
+                  <option value="primary">My main screen</option>
+                </select>
+              </div>
+              <div class="setting">
+                <div><h3>Text card</h3><p>Shows the full text with a Copy button after you dictate hands-free.</p></div>
+                <select id="set-resultcard">
+                  <option value="handsfree">Only for hands-free</option>
+                  <option value="always">After every dictation</option>
+                  <option value="never">Never</option>
+                </select>
+              </div>
+              <div class="setting">
+                <div><h3>Show when idle</h3><p>A small handle stays on screen. Click it to dictate.</p></div>
+                <label class="switch"><input type="checkbox" id="set-flowbar"><span></span></label>
+              </div>
+              <div class="row end"><button class="btn ghost" id="preview-bar" type="button">Show me where</button></div>
+            </div>
+          </div>
+
+          <div class="tab-panel hidden" data-tab-panel="permissions">
+            <div class="card">
+              <div class="setting"><div><h3>Microphone</h3><p>Needed to hear you.</p></div><div class="row"><span class="chip" id="set-perm-mic"></span><button class="btn ghost" id="set-perm-mic-btn" type="button">Allow</button></div></div>
+              <div class="setting" id="set-perm-ax-row"><div><h3>Accessibility</h3><p>Needed for shortcuts and typing into other apps.</p></div><div class="row"><span class="chip" id="set-perm-ax"></span><button class="btn ghost" id="set-perm-ax-btn" type="button">Open settings</button></div></div>
+            </div>
+            <p class="alert warn hidden" id="set-perm-wayland">You're on Wayland. Global shortcuts and typing into other apps need an X11 session.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="select.js"></script>
+  <script src="provider-editor.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

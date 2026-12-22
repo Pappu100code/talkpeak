@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>TalkPeak Flow Bar</title>
+  <link rel="stylesheet" href="flowbar.css">
+</head>
+<body>
+  <div id="card" class="card hidden" role="dialog" aria-label="Dictated text">
+    <div class="card-head">
+      <span class="card-title" id="card-title">Hands-free · typed for you</span>
+      <button id="card-close" class="icon-btn" type="button" title="Dismiss" aria-label="Dismiss">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
+      </button>
+    </div>
+    <div class="card-text" id="card-text"></div>
+    <div class="card-foot">
+      <span class="card-meta" id="card-meta"></span>
+      <button id="card-copy" class="copy-btn" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 017.5 4H15"/></svg>
+        <span id="card-copy-label">Copy</span>
+      </button>
+    </div>
+    <div class="card-progress"><i id="card-progress"></i></div>
+  </div>
+
+  <div id="pill" class="pill idle" role="status" aria-live="polite">
+    <div class="handle only-idle" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="hint only-idle">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
+      <span id="hint">Hold Right Ctrl to dictate</span>
+    </div>
+
+    <button id="cancel" class="round ghost only-recording" type="button" title="Cancel (Esc)" aria-label="Cancel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
+    </button>
+    <span id="mode" class="mode only-recording hidden">Command</span>
+    <div id="wave" class="wave only-recording" aria-hidden="true"></div>
+    <span id="timer" class="timer only-recording">0:00</span>
+    <button id="stop" class="round accent only-recording" type="button" title="Finish" aria-label="Finish dictation">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    </button>
+
+    <div class="working only-processing">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="shimmer" id="working-text">Writing…</span>
+    </div>
+
+    <div class="message only-message">
+      <span class="badge" aria-hidden="true">
+        <svg class="i-done" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+        <svg class="i-error" viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/></svg>
+        <svg class="i-info" viewBox="0 0 24 24"><path d="M12 11v6M12 7h.01"/></svg>
+      </span>
+      <span id="message"></span>
+    </div>
+  </div>
+  <script src="flowbar.js"></script>
+</body>
+</html>

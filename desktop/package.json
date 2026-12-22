@@ -1,0 +1,136 @@
+{
+  "name": "talkpeak-desktop",
+  "productName": "TalkPeak",
+  "version": "1.0.0",
+  "description": "TalkPeak: hold a key, speak, and clean text is typed into any app.",
+  "author": "Pappu",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "test": "node --test test/*.test.js",
+    "icons": "node ../scripts/make-icons.mjs",
+    "dist:mac": "electron-builder --mac --publish never",
+    "dist:win": "electron-builder --win --publish never",
+    "release": "electron-builder --publish always",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.4",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.talkpeak.desktop",
+    "productName": "TalkPeak",
+    "copyright": "Copyright \u00a9 TalkPeak",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "npmRebuild": false,
+    "asarUnpack": [
+      "node_modules/uiohook-napi/**"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "TalkPeak listens to your voice while you hold the dictation key and turns it into text."
+      },
+      "artifactName": "TalkPeak-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "artifactName": "TalkPeak-mac-${arch}.${ext}"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "TalkPeak-Setup-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "TalkPeak"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "releaseType": "release"
+      }
+    ],
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "synopsis": "Voice dictation for any app",
+      "description": "Hold a key, speak, and TalkPeak types clean, punctuated text into any app.",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "TalkPeak-linux-${arch}.${ext}",
+      "maintainer": "TalkPeak <pappu100hmm@hotmail.com>"
+    },
+    "deb": {
+      "depends": [
+        "libxtst6",
+        "libnss3",
+        "libasound2 | libasound2t64",
+        "xdotool"
+      ]
+    }
+  },
+  "repository": "github:Pappu100code/talkpeak"
+}

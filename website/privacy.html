@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+  <title>Privacy · TalkPeak</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <script src="assets/theme-init.js"></script>
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="assets/logo.svg" alt="">TalkPeak</a>
+      <a class="btn" href="./#download">Download</a>
+    </div>
+  </header>
+  <main class="legal">
+    <h1>Privacy</h1>
+    <p class="muted small">Plain-language summary. Have a lawyer review it if you publish TalkPeak as a company.</p>
+    <h2>We don't run a server</h2>
+    <p>TalkPeak has no accounts and no backend. We never receive your voice, your text or your API key.</p>
+    <h2>Where your voice goes</h2>
+    <p>When you dictate, the app sends the recording straight from your device to the AI provider you picked (for example Groq or OpenAI) using your own API key. That provider turns it into text under its own privacy terms. Read them before you use TalkPeak for sensitive material.</p>
+    <h2>What stays on your device</h2>
+    <p>Your API key (encrypted by your operating system), your name, settings, dictionary, snippets, word counts and dictation history. You can turn history off or clear it at any time, and uninstalling the app removes everything.</p>
+    <h2>This website</h2>
+    <p>The site uses no cookies and no analytics. It asks GitHub for the latest version number, so GitHub sees that request.</p>
+  </main>
+  <footer class="site-footer">
+    <div class="wrap">
+      <a class="brand" href="./"><img src="assets/logo.svg" alt="">TalkPeak</a>
+      <span>© <span id="year"></span></span>
+      <nav><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a id="github-link" href="#">GitHub</a></nav>
+    </div>
+  </footer>
+  <span id="primary-download" hidden></span><span id="primary-note" hidden></span><span id="release-info" hidden></span>
+</body>
+</html>

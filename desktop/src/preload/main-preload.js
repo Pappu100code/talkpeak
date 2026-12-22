@@ -1,0 +1,36 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+const INVOKE = new Set([
+  'app:info', 'app:openExternal', 'state:get', 'status:get',
+  'engine:testKey', 'engine:saveKey', 'engine:clearKey',
+  'dictionary:list', 'dictionary:add', 'dictionary:remove',
+  'snippets:list', 'snippets:save', 'snippets:remove',
+  'settings:get', 'settings:set',
+  'hotkeys:record', 'hotkeys:cancelRecord', 'hotkeys:set', 'hotkeys:reset', 'flowbar:preview',
+  'history:list', 'history:remove', 'history:clear', 'history:export',
+  'clipboard:write',
+  'permissions:status', 'permissions:requestMic', 'permissions:requestAccessibility',
+]);
+const EVENTS = new Set(['state:changed', 'history:changed', 'navigate', 'permissions:changed', 'hotkeys:recording', 'status']);
+
+contextBridge.exposeInMainWorld('tp', {
+  async invoke(channel, ...args) {
+    if (!INVOKE.has(channel)) throw new Error(`Unknown channel ${channel}`);
+    const res = await ipcRenderer.invoke(channel, ...args);
+    if (!res || !res.ok) {
+      const err = new Error(res?.error || 'Something went wrong');
+      err.code = res?.code;
+      err.status = res?.status;
+      throw err;
+    }
+    return res.data;
+  },
+  on(event, callback) {
+    if (!EVENTS.has(event)) throw new Error(`Unknown event ${event}`);
+    const listener = (_e, payload) => callback(payload);
+    ipcRenderer.on(event, listener);
+    return () => ipcRenderer.removeListener(event, listener);
+  },
+});

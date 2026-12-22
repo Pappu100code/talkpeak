@@ -1,0 +1,143 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  --accent: #d97757;
+  --accent-2: #f0b49a;
+  --scale: 1;
+  display: flex; flex-direction: column; gap: 10px;
+  justify-content: flex-end; align-items: center;
+  padding: 8px; box-sizing: border-box;
+}
+body[data-v="top"] { justify-content: flex-start; }
+body[data-v="middle"] { justify-content: center; }
+body[data-h="left"] { align-items: flex-start; }
+body[data-h="right"] { align-items: flex-end; }
+body[data-v="top"] .card, body[data-v="middle"] .card { order: 2; }
+body[data-accent="ocean"] { --accent: #4a86ec; --accent-2: #a9c6f6; }
+body[data-accent="forest"] { --accent: #3d9a70; --accent-2: #9fd4ba; }
+body[data-accent="plum"] { --accent: #9370e0; --accent-2: #c8b6f1; }
+body[data-accent="graphite"] { --accent: #d6d3c8; --accent-2: #f3f1ea; }
+.hidden { display: none !important; }
+svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.pill {
+  zoom: var(--scale);
+  display: flex; align-items: center; gap: 10px;
+  height: 44px; padding: 0 7px;
+  max-width: calc(100vw - 16px); box-sizing: border-box;
+  border-radius: 999px;
+  color: #f3f1ea; font-size: 13px;
+  background: rgba(28, 27, 26, 0.92);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09) inset, 0 10px 30px -6px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: pop 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes pop { from { transform: scale(0.92); opacity: 0; } }
+
+.only-idle, .only-recording, .only-processing, .only-message { display: none; }
+.pill.idle .only-idle, .pill.recording .only-recording { display: flex; }
+.pill.processing .only-processing, .pill.message .only-message { display: flex; }
+/* !important so .round { display: grid } can't show a button in the wrong state */
+.pill:not(.idle) .only-idle,
+.pill:not(.recording) .only-recording,
+.pill:not(.processing) .only-processing,
+.pill:not(.message) .only-message { display: none !important; }
+
+.pill.idle { height: 10px; padding: 0 10px; gap: 0; cursor: pointer; background: rgba(28, 27, 26, 0.7); animation: none; transition: height 0.15s, background 0.15s; }
+.handle { gap: 4px; align-items: center; }
+.handle i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); opacity: 0.85; }
+.pill.idle .hint { display: none; }
+.pill.idle:hover { height: 34px; padding: 0 14px; background: rgba(28, 27, 26, 0.92); }
+.pill.idle:hover .handle { display: none; }
+.pill.idle:hover .hint { display: flex; align-items: center; gap: 8px; white-space: nowrap; color: #d6d3c8; font-size: 12.5px; }
+.hint svg { width: 15px; height: 15px; color: var(--accent); stroke-width: 2; }
+
+.round { width: 30px; height: 30px; padding: 7px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; flex: none; transition: transform 0.08s, background 0.15s, filter 0.15s; }
+.round:active { transform: scale(0.92); }
+.round.ghost { background: rgba(255, 255, 255, 0.08); color: #b9b6ac; padding: 8px; }
+.round.ghost:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.round.accent { background: var(--accent); color: #1c1b1a; }
+.round.accent:hover { filter: brightness(1.08); }
+.round.accent svg { stroke-width: 2.8; }
+
+.wave { align-items: center; gap: 3px; height: 26px; padding: 0 2px; }
+.wave i { display: block; width: 3px; height: 3px; border-radius: 3px; background: var(--accent); opacity: 0.95; }
+.wave i.edge { opacity: 0.45; }
+.wave i.mid { opacity: 0.7; }
+.timer { font-variant-numeric: tabular-nums; color: #9c9a92; font-size: 12px; min-width: 32px; text-align: right; }
+.mode { align-items: center; flex: none; white-space: nowrap; font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-2); padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); }
+.pill.quiet .wave i { background: #6f6d66; }
+
+.working { align-items: center; gap: 10px; padding: 0 14px 0 8px; }
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.15); border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.shimmer { background: linear-gradient(90deg, #8f8c84 0%, #f3f1ea 50%, #8f8c84 100%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.message { align-items: center; gap: 9px; padding: 0 14px 0 7px; min-width: 0; }
+.message #message { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.badge { width: 24px; height: 24px; padding: 5px; border-radius: 50%; flex: none; display: grid; place-items: center; box-sizing: border-box; }
+.badge svg { display: none; stroke-width: 2.8; }
+.pill.done .badge { background: #3d9a70; color: #fff; }
+.pill.done .i-done { display: block; }
+.pill.error .badge { background: #d9534a; color: #fff; }
+.pill.error .i-error { display: block; }
+.pill.info .badge { background: rgba(255, 255, 255, 0.12); color: #f3f1ea; }
+.pill.info .i-info { display: block; }
+.pill.error { box-shadow: 0 0 0 1px rgba(217, 83, 74, 0.5) inset, 0 10px 30px -6px rgba(0, 0, 0, 0.45); }
+
+.pill.result .only-message { display: flex !important; }
+.pill.result .badge { background: #3d9a70; color: #fff; }
+.pill.result .i-done { display: block; }
+.pill.result.copied-only .badge { background: var(--accent); color: #1c1b1a; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pill, .spinner, .shimmer { animation: none; }
+  .shimmer { color: #f3f1ea; }
+}
+
+.card {
+  zoom: var(--scale);
+  width: 380px; max-width: calc(100vw - 16px); box-sizing: border-box;
+  padding: 12px 12px 0 14px; border-radius: 16px; overflow: hidden;
+  color: #f3f1ea;
+  background: rgba(28, 27, 26, 0.95);
+  backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09) inset, 0 16px 40px -10px rgba(0, 0, 0, 0.55);
+  animation: rise 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+@keyframes rise { from { transform: translateY(6px); opacity: 0; } }
+.card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.card-title { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #9c9a92; }
+.card.warn .card-title { color: var(--accent-2); }
+.icon-btn { width: 28px; height: 28px; padding: 7px; border: 0; border-radius: 7px; background: transparent; color: #9c9a92; cursor: pointer; display: grid; place-items: center; }
+.icon-btn:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.card-text {
+  font-size: 13.5px; line-height: 1.5; color: #f3f1ea; white-space: pre-wrap; word-wrap: break-word;
+  max-height: 104px; overflow-y: auto; padding-right: 6px; user-select: text; cursor: text;
+}
+.card-text::-webkit-scrollbar { width: 6px; }
+.card-text::-webkit-scrollbar-track { background: transparent; }
+.card-text::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 999px; }
+.card-text::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.3); }
+.card-text::-webkit-scrollbar-button { display: none; }
+.card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; }
+.card-meta { font-size: 12px; color: #9c9a92; }
+.copy-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px 0 10px;
+  border: 0; border-radius: 8px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 600;
+  background: var(--accent); color: #1c1b1a; transition: filter 0.15s, transform 0.08s;
+}
+.copy-btn:hover { filter: brightness(1.08); }
+.copy-btn:active { transform: scale(0.97); }
+.copy-btn svg { width: 14px; height: 14px; stroke-width: 2.2; }
+.copy-btn.copied { background: #3d9a70; color: #fff; }
+.card-progress { height: 2px; margin: 0 -12px 0 -14px; background: rgba(255, 255, 255, 0.06); }
+.card-progress i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; }
