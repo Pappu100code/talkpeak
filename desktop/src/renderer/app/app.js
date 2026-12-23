@@ -27,6 +27,46 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+function confirmDialog({ title, message, confirmLabel = 'OK', danger = false }) {
+  return new Promise((resolve) => {
+    const previous = document.activeElement;
+    const cancel = el('button', { class: 'btn ghost', type: 'button', text: 'Cancel' });
+    const ok = el('button', { class: `btn ${danger ? 'danger' : 'primary'}`, type: 'button', text: confirmLabel });
+    const backdrop = el('div', { class: 'modal-backdrop' },
+      el('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'modal-title', 'aria-describedby': 'modal-text' },
+        el('h2', { id: 'modal-title', text: title }),
+        el('p', { id: 'modal-text', text: message }),
+        el('div', { class: 'row end' }, cancel, ok),
+      ),
+    );
+    let done = false;
+    const close = (value) => {
+      if (done) return;
+      done = true;
+      document.removeEventListener('keydown', onKey, true);
+      backdrop.classList.add('closing');
+      setTimeout(() => backdrop.remove(), 140);
+      previous?.focus?.();
+      resolve(value);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close(false);
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        (document.activeElement === ok ? cancel : ok).focus();
+      }
+    };
+    cancel.addEventListener('click', () => close(false));
+    ok.addEventListener('click', () => close(true));
+    backdrop.addEventListener('mousedown', (e) => { if (e.target === backdrop) close(false); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.append(backdrop);
+    (danger ? cancel : ok).focus();
+  });
+}
+
 function showError(id, err) {
   const box = $(id);
   box.textContent = err ? err.message || String(err) : '';
@@ -216,7 +256,7 @@ async function loadHome() {
   const labels = state.info.bindingLabels;
   $('home-holdkey').textContent = labels.hold;
   $('home-toggle').textContent = labels.toggle;
-  $('home-command').textContent = labels.command;
+  $('home-paste').textContent = labels.pasteLast;
 
   const usage = state.app?.usage || {};
   $('stat-week').textContent = (usage.wordsThisWeek || 0).toLocaleString();
@@ -235,7 +275,7 @@ function renderHistory() {
   list.textContent = '';
   const items = state.history.filter((h) => !q || h.text.toLowerCase().includes(q) || (h.appName || '').toLowerCase().includes(q));
   for (const item of items.slice(0, 200)) {
-    const raw = el('div', { class: 'raw hidden', text: item.mode === 'command' ? `Instruction: ${item.raw}` : `Heard: ${item.raw}` });
+    const raw = el('div', { class: 'raw hidden', text: `Heard: ${item.raw}` });
     const copy = async (e) => {
       await tp.invoke('clipboard:write', item.text);
       e.target.textContent = 'Copied';
@@ -250,7 +290,6 @@ function renderHistory() {
       el('div', { class: 'meta' },
         el('span', { text: fmtTime(item.createdAt) }),
         item.appName ? el('span', { class: 'tag', text: item.appName }) : null,
-        item.mode === 'command' ? el('span', { class: 'tag', text: 'Command' }) : null,
         el('span', { text: `${item.words} words` }),
         el('span', { class: 'actions' },
           el('button', { class: 'btn ghost tiny', type: 'button', text: 'Copy', onclick: copy }),
@@ -273,7 +312,13 @@ $('history-export').addEventListener('click', async (e) => {
   setTimeout(() => { e.target.textContent = 'Copy all'; }, 1500);
 });
 $('history-clear').addEventListener('click', async () => {
-  if (!confirm('Delete all dictation history on this computer?')) return;
+  const sure = await confirmDialog({
+    title: 'Clear history?',
+    message: "This deletes every saved dictation on this computer. You can't undo it.",
+    confirmLabel: 'Clear history',
+    danger: true,
+  });
+  if (!sure) return;
   await tp.invoke('history:clear');
   state.history = [];
   renderHistory();
@@ -299,91 +344,365 @@ function sumBy(items, keyOf) {
   return totals;
 }
 
+function addDays(date, n) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
+}
+
+const wordsIn = (list) => list.reduce((n, h) => n + (h.words || 0), 0);
+const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+function fmtMinutes(min) {
+  const m = Math.round(min);
+  if (m < 60) return `${m} min`;
+  const rest = m % 60;
+  return rest ? `${Math.floor(m / 60)} h ${rest} min` : `${Math.floor(m / 60)} h`;
+}
+
+function niceCeil(v) {
+  if (v <= 10) return 10;
+  const step = 10 ** Math.floor(Math.log10(v));
+  const n = v / step;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * step;
+}
+
+function speakingSpeed(list) {
+  const timed = list.filter((h) => h.durationMs > 0 && h.words > 0);
+  const minutes = timed.reduce((n, h) => n + h.durationMs, 0) / 60000;
+  return minutes > 0 ? wordsIn(timed) / minutes : 0;
+}
+
+function streaks(list) {
+  const days = [...new Set(list.map((h) => dayKey(h.createdAt)))].sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  let prev = null;
+  for (const d of days) {
+    run = prev !== null && addDays(prev, 1).getTime() === d ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = d;
+  }
+  const set = new Set(days);
+  let cursor = startOfToday();
+  if (!set.has(cursor.getTime())) cursor = addDays(cursor, -1);
+  let current = 0;
+  while (set.has(cursor.getTime())) {
+    current += 1;
+    cursor = addDays(cursor, -1);
+  }
+  return { current, best };
+}
+
+const APP_NAMES = {
+  msedge: 'Microsoft Edge', chrome: 'Google Chrome', firefox: 'Firefox', brave: 'Brave', opera: 'Opera', arc: 'Arc', safari: 'Safari',
+  code: 'VS Code', cursor: 'Cursor', windsurf: 'Windsurf', kiro: 'Kiro', idea64: 'IntelliJ IDEA', pycharm64: 'PyCharm', devenv: 'Visual Studio',
+  discord: 'Discord', discordptb: 'Discord', discordcanary: 'Discord', slack: 'Slack', teams: 'Teams', 'ms-teams': 'Teams',
+  whatsapp: 'WhatsApp', telegram: 'Telegram', signal: 'Signal', zoom: 'Zoom', messenger: 'Messenger',
+  winword: 'Word', excel: 'Excel', powerpnt: 'PowerPoint', outlook: 'Outlook', olk: 'Outlook', onenote: 'OneNote',
+  notion: 'Notion', obsidian: 'Obsidian', notepad: 'Notepad', 'notepad++': 'Notepad++', explorer: 'File Explorer',
+  windowsterminal: 'Windows Terminal', powershell: 'PowerShell', pwsh: 'PowerShell', cmd: 'Command Prompt',
+  chatgpt: 'ChatGPT', claude: 'Claude', spotify: 'Spotify', talkpeak: 'TalkPeak', electron: 'TalkPeak',
+};
+const SWATCHES = ['#c96442', '#4a86ec', '#3d9a70', '#9370e0', '#d39b32', '#2f9aa8'];
+const CATEGORY_COLORS = { chat: '#c96442', email: '#4a86ec', docs: '#3d9a70', code: '#9370e0', ai: '#d39b32', other: '#8f8c84' };
+
+function prettyApp(name) {
+  const key = String(name || '').toLowerCase().replace(/\.exe$/, '').trim();
+  if (APP_NAMES[key]) return APP_NAMES[key];
+  return key ? key[0].toUpperCase() + key.slice(1) : 'Other apps';
+}
+
+function swatchFor(text) {
+  let hash = 0;
+  for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return SWATCHES[hash % SWATCHES.length];
+}
+
+function svgEl(tag, attrs = {}) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  return node;
+}
+
 async function loadInsights() {
   state.history = await tp.invoke('history:list');
   renderInsights();
 }
 
+document.querySelectorAll('#ins-range-pick [data-value]').forEach((b) => b.addEventListener('click', () => {
+  state.insightsRange = b.dataset.value;
+  renderInsights();
+}));
+
 function renderInsights() {
-  const items = state.history;
-  const usage = state.app?.usage || {};
-  const total = usage.totalWords || 0;
-  const sessions = usage.totalSessions || 0;
-  $('ins-words').textContent = total.toLocaleString();
-  $('ins-words-sub').textContent = `in ${sessions.toLocaleString()} ${sessions === 1 ? 'dictation' : 'dictations'}`;
-  $('ins-saved').textContent = `${Math.round(total / 40).toLocaleString()} min`;
+  state.insightsRange ??= '7';
+  setSegmented('ins-range-pick', state.insightsRange);
+  const all = state.history;
+  const days = state.insightsRange === 'all' ? null : Number(state.insightsRange);
+  const today = startOfToday();
+  const from = days ? addDays(today, -(days - 1)).getTime() : 0;
+  const before = days ? addDays(today, -(2 * days - 1)).getTime() : 0;
+  const items = all.filter((h) => new Date(h.createdAt).getTime() >= from);
+  const prev = days ? all.filter((h) => { const t = new Date(h.createdAt).getTime(); return t >= before && t < from; }) : [];
 
-  const timed = items.filter((h) => h.durationMs > 0 && h.words > 0);
-  const minutes = timed.reduce((n, h) => n + h.durationMs, 0) / 60000;
-  const spoken = timed.reduce((n, h) => n + h.words, 0);
-  $('ins-wpm').textContent = minutes > 0 ? Math.round(spoken / minutes).toLocaleString() : '–';
-
-  const days = new Set(items.map((h) => dayKey(h.createdAt)));
-  const cursor = startOfToday();
-  if (!days.has(cursor.getTime())) cursor.setDate(cursor.getDate() - 1);
-  let streak = 0;
-  while (days.has(cursor.getTime())) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  $('ins-streak').textContent = streak.toLocaleString();
-  $('ins-streak-sub').textContent = streak === 1 ? 'day in a row' : 'days in a row';
-
-  const perDay = sumBy(items, (h) => dayKey(h.createdAt));
-  const first = startOfToday();
-  first.setDate(first.getDate() - 13);
-  const series = [];
-  for (let i = 0; i < 14; i++) {
-    const d = new Date(first);
-    d.setDate(first.getDate() + i);
-    series.push({ date: d, words: perDay.get(d.getTime()) || 0 });
-  }
-  const peak = Math.max(1, ...series.map((s) => s.words));
-  const chart = $('ins-chart');
-  chart.textContent = '';
-  for (const s of series) {
-    const bar = el('div', { class: s.words ? 'ins-bar' : 'ins-bar zero' });
-    bar.style.height = `${Math.round((s.words / peak) * 100)}%`;
-    const label = s.date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
-    chart.append(el('div', { class: 'ins-col', title: `${label}: ${s.words.toLocaleString()} words` },
-      el('div', { class: 'ins-bar-wrap' }, bar),
-      el('span', { class: 'ins-day', text: s.date.toLocaleDateString([], { weekday: 'narrow' }) }),
-    ));
-  }
-  $('ins-range').textContent = `${series[0].date.toLocaleDateString([], { month: 'short', day: 'numeric' })} to today`;
-
-  const apps = [...sumBy(items.filter((h) => h.appName), (h) => h.appName)]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([label, value]) => ({ label, value }));
-  renderInsightBars('ins-apps', 'ins-apps-empty', apps);
-
-  const labels = state.info.categories || {};
-  const cats = [...sumBy(items, (h) => h.category || 'other')]
-    .sort((a, b) => b[1] - a[1])
-    .map(([key, value]) => ({ label: labels[key] || key, value }));
-  renderInsightBars('ins-cats', 'ins-cats-empty', cats);
+  renderKpis(all, items, prev, days);
+  renderActivity(all, days, today);
+  renderApps(items);
+  renderCategories(items);
+  renderHeatmap(items);
+  renderRecords(items);
 
   let note = '';
-  if (!state.settings.saveHistory) note = 'History is off in Settings, so new dictations are not counted in speed, streak or the charts.';
-  else if (items.length) note = `Speed, streak and charts use your last ${items.length.toLocaleString()} saved ${items.length === 1 ? 'dictation' : 'dictations'}.`;
-  else note = 'Dictate something and your insights show up here.';
+  if (!state.settings.saveHistory) note = 'History is off in Settings, so new dictations are not counted here.';
+  else if (all.length >= 500) note = 'Insights use your last 500 saved dictations.';
   $('ins-note').textContent = note;
 }
 
-function renderInsightBars(listId, emptyId, rows) {
-  const list = $(listId);
+function setDelta(id, now, then, show) {
+  const node = $(id);
+  node.className = 'kpi-delta';
+  node.textContent = '';
+  node.title = '';
+  if (!show || !then || !now) return;
+  const change = Math.round(((now - then) / then) * 100);
+  if (!Number.isFinite(change) || change === 0) return;
+  node.textContent = `${change > 0 ? '↑' : '↓'} ${Math.abs(change)}%`;
+  node.classList.add(change > 0 ? 'up' : 'down');
+  node.title = `Compared with the ${days7or30(state.insightsRange)} before`;
+}
+
+const days7or30 = (range) => (range === '30' ? 'previous 30 days' : 'previous 7 days');
+
+function renderKpis(all, items, prev, days) {
+  const words = days ? wordsIn(items) : Math.max(state.app?.usage?.totalWords || 0, wordsIn(all));
+  $('kpi-words').textContent = words.toLocaleString();
+  $('kpi-words-sub').textContent = days ? plural(items.length, 'dictation', 'dictations') : 'all time';
+  setDelta('kpi-words-delta', words, wordsIn(prev), Boolean(days));
+
+  const wpm = speakingSpeed(items);
+  $('kpi-speed').textContent = wpm ? Math.round(wpm).toLocaleString() : '–';
+  $('kpi-speed-sub').textContent = wpm ? `${(wpm / 40).toFixed(1)}× faster than typing` : 'words per minute';
+  setDelta('kpi-speed-delta', wpm, speakingSpeed(prev), Boolean(days));
+
+  const { current, best } = streaks(all);
+  $('kpi-streak').textContent = current.toLocaleString();
+  $('kpi-streak-sub').textContent = best > current ? `Best: ${plural(best, 'day', 'days')}` : current ? 'Your best so far' : 'days in a row';
+
+  $('kpi-saved').textContent = fmtMinutes(words / 40);
+  $('kpi-saved-sub').textContent = 'vs. typing at 40 wpm';
+  setDelta('kpi-saved-delta', words, wordsIn(prev), Boolean(days));
+}
+
+function activityBuckets(all, days, today) {
+  const bucket = new Map();
+  const keyOf = days
+    ? (t) => dayKey(t)
+    : (t) => {
+      const d = new Date(dayKey(t));
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      return d.getTime();
+    };
+  for (const h of all) {
+    const k = keyOf(h.createdAt);
+    const b = bucket.get(k) || { words: 0, count: 0 };
+    b.words += h.words || 0;
+    b.count += 1;
+    bucket.set(k, b);
+  }
+  if (days) {
+    return Array.from({ length: days }, (_, i) => {
+      const date = addDays(today, i - (days - 1));
+      const showLabel = days <= 7 || i % 5 === 4 || i === days - 1;
+      return {
+        ...(bucket.get(date.getTime()) || { words: 0, count: 0 }),
+        current: i === days - 1,
+        label: !showLabel ? '' : days <= 7 ? date.toLocaleDateString([], { weekday: 'short' }) : String(date.getDate()),
+        title: date.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }),
+      };
+    });
+  }
+  const thisWeek = keyOf(Date.now());
+  const first = all.length ? Math.min(...all.map((h) => new Date(h.createdAt).getTime())) : Date.now();
+  const span = Math.round((thisWeek - keyOf(first)) / (7 * 864e5)) + 1;
+  const weeks = Math.max(8, Math.min(26, span));
+  return Array.from({ length: weeks }, (_, i) => {
+    const date = addDays(thisWeek, -7 * (weeks - 1 - i));
+    return {
+      ...(bucket.get(date.getTime()) || { words: 0, count: 0 }),
+      current: i === weeks - 1,
+      label: i % 4 === 3 || i === weeks - 1 ? date.toLocaleDateString([], { month: 'short', day: 'numeric' }) : '',
+      title: `Week of ${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}`,
+    };
+  });
+}
+
+function renderActivity(all, days, today) {
+  const buckets = activityBuckets(all, days, today);
+  const total = buckets.reduce((n, b) => n + b.words, 0);
+  const top = niceCeil(Math.max(0, ...buckets.map((b) => b.words)));
+  const avg = total / buckets.length;
+  $('ins-chart-wrap').style.setProperty('--cols', String(buckets.length));
+  $('ins-activity-sub').textContent = total
+    ? `${total.toLocaleString()} words · ${Math.round(avg).toLocaleString()} a ${days ? 'day' : 'week'} on average`
+    : 'Nothing dictated in this period yet';
+
+  const axis = $('ins-axis');
+  axis.textContent = '';
+  for (const v of [top, top / 2, 0]) axis.append(el('span', { text: v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 1 : 0)}k` : String(Math.round(v)) }));
+
+  const chart = $('ins-chart');
+  const labels = $('ins-xlabels');
+  chart.textContent = '';
+  labels.textContent = '';
+  for (const b of buckets) {
+    const bar = el('div', { class: `ins-bar${b.words ? '' : ' zero'}${b.current ? ' current' : ''}` });
+    bar.style.height = `${(b.words / top) * 100}%`;
+    const col = el('div', { class: 'ins-col' }, bar);
+    col.addEventListener('mouseenter', () => showChartTip(col, bar, b));
+    col.addEventListener('mouseleave', () => $('ins-tip').classList.add('hidden'));
+    chart.append(col);
+    labels.append(el('span', { class: b.current ? 'current' : '', text: b.label }));
+  }
+
+  const line = $('ins-avg');
+  line.classList.toggle('hidden', !total);
+  line.style.bottom = `${(avg / top) * 100}%`;
+  $('ins-avg-label').textContent = `avg ${Math.round(avg).toLocaleString()}`;
+}
+
+function showChartTip(col, bar, b) {
+  const plot = $('ins-plot').getBoundingClientRect();
+  const c = col.getBoundingClientRect();
+  const r = bar.getBoundingClientRect();
+  const tip = $('ins-tip');
+  tip.textContent = '';
+  tip.append(el('strong', { text: plural(b.words, 'word', 'words') }), el('span', { text: `${b.title} · ${plural(b.count, 'dictation', 'dictations')}` }));
+  const x = c.left - plot.left + c.width / 2;
+  tip.style.left = `${Math.max(90, Math.min(plot.width - 90, x))}px`;
+  tip.style.top = `${Math.min(r.top, plot.bottom - 3) - plot.top}px`;
+  tip.classList.remove('hidden');
+}
+
+function renderApps(items) {
+  const totals = new Map();
+  for (const h of items) {
+    if (!h.appName) continue;
+    const name = prettyApp(h.appName);
+    const t = totals.get(name) || { words: 0, count: 0 };
+    t.words += h.words || 0;
+    t.count += 1;
+    totals.set(name, t);
+  }
+  const all = [...totals].sort((a, b) => b[1].words - a[1].words);
+  const sum = all.reduce((n, [, t]) => n + t.words, 0) || 1;
+  const top = all[0]?.[1].words || 1;
+  const list = $('ins-apps');
   list.textContent = '';
-  const top = Math.max(1, ...rows.map((r) => r.value));
-  for (const r of rows) {
+  for (const [name, t] of all.slice(0, 6)) {
+    const color = swatchFor(name);
+    const avatar = el('span', { class: 'ins-avatar', text: name[0].toUpperCase() });
+    avatar.style.background = color;
     const fill = el('i');
-    fill.style.width = `${Math.max(2, Math.round((r.value / top) * 100))}%`;
-    list.append(el('li', {},
-      el('div', { class: 'ins-row' }, el('span', { text: r.label }), el('span', { class: 'muted', text: `${r.value.toLocaleString()} words` })),
-      el('div', { class: 'ins-meter' }, fill),
+    fill.style.width = `${Math.max(3, (t.words / top) * 100)}%`;
+    fill.style.background = color;
+    list.append(el('li', { class: 'ins-app' },
+      avatar,
+      el('span', { class: 'ins-app-name', text: name }),
+      el('span', { class: 'ins-app-value', text: `${t.words.toLocaleString()} · ${Math.round((t.words / sum) * 100)}%` }),
+      el('span', { class: 'ins-meter' }, fill),
     ));
   }
-  $(emptyId).classList.toggle('hidden', rows.length > 0);
+  $('ins-apps-empty').classList.toggle('hidden', all.length > 0);
+}
+
+function renderCategories(items) {
+  const labels = state.info.categories || {};
+  const entries = [...sumBy(items, (h) => h.category || 'other')].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+  const total = entries.reduce((n, [, v]) => n + v, 0);
+  const svg = $('ins-donut');
+  svg.textContent = '';
+  const radius = 46;
+  const ring = 2 * Math.PI * radius;
+  svg.append(svgEl('circle', { cx: 60, cy: 60, r: radius, class: 'donut-track' }));
+  let offset = 0;
+  for (const [key, value] of entries) {
+    const length = (value / total) * ring;
+    const seg = svgEl('circle', {
+      cx: 60, cy: 60, r: radius, class: 'donut-seg',
+      'stroke-dasharray': `${Math.max(0.5, length - (entries.length > 1 ? 2 : 0))} ${ring}`,
+      'stroke-dashoffset': -offset,
+    });
+    seg.style.stroke = CATEGORY_COLORS[key] || CATEGORY_COLORS.other;
+    svg.append(seg);
+    offset += length;
+  }
+  $('ins-donut-total').textContent = total.toLocaleString();
+
+  const legend = $('ins-cats');
+  legend.textContent = '';
+  for (const [key, value] of entries) {
+    const dot = el('span', { class: 'dot' });
+    dot.style.background = CATEGORY_COLORS[key] || CATEGORY_COLORS.other;
+    legend.append(el('li', {}, dot, el('span', { text: labels[key] || key }), el('span', { class: 'pct', text: `${Math.round((value / total) * 100)}%` })));
+  }
+  $('ins-cats-empty').classList.toggle('hidden', entries.length > 0);
+  $('ins-donut-wrap').classList.toggle('hidden', entries.length === 0);
+}
+
+function renderHeatmap(items) {
+  const counts = Array.from({ length: 7 }, () => new Array(24).fill(0));
+  for (const h of items) {
+    const d = new Date(h.createdAt);
+    counts[(d.getDay() + 6) % 7][d.getHours()] += 1;
+  }
+  const max = Math.max(0, ...counts.flat());
+  const monday = new Date(2024, 0, 1);
+  const dayName = (i) => addDays(monday, i).toLocaleDateString([], { weekday: 'short' });
+  const hourName = (hr) => new Date(2000, 0, 1, hr).toLocaleTimeString([], { hour: 'numeric' });
+  const grid = $('ins-heat');
+  grid.textContent = '';
+  let peak = null;
+  counts.forEach((row, day) => {
+    grid.append(el('span', { class: 'ins-heat-day', text: dayName(day) }));
+    row.forEach((n, hour) => {
+      const cell = el('i', { title: `${dayName(day)} ${hourName(hour)}: ${plural(n, 'dictation', 'dictations')}` });
+      if (n) cell.style.background = `color-mix(in srgb, var(--accent) ${Math.round(25 + (n / max) * 75)}%, var(--bg-2))`;
+      if (n && (!peak || n > peak.n)) peak = { n, day, hour };
+      grid.append(cell);
+    });
+  });
+  const hours = $('ins-heat-hours');
+  hours.textContent = '';
+  hours.append(el('span'));
+  for (const hr of [0, 6, 12, 18]) hours.append(el('span', { text: hourName(hr) }));
+  $('ins-heat-sub').textContent = peak
+    ? `You dictate most on ${addDays(monday, peak.day).toLocaleDateString([], { weekday: 'long' })}s around ${hourName(peak.hour)}.`
+    : 'Your busiest hours show up here.';
+}
+
+function renderRecords(items) {
+  const list = $('ins-records');
+  list.textContent = '';
+  const add = (label, value, sub) => list.append(el('div', { class: 'ins-record' },
+    el('dt', { text: label }),
+    el('dd', {}, el('strong', { text: value }), el('span', { text: sub || '' })),
+  ));
+  if (!items.length) {
+    add('Dictations', '0', 'in this period');
+    add('Longest dictation', '–', '');
+    add('Best day', '–', '');
+    add('Time speaking', '0 min', 'microphone on');
+    return;
+  }
+  const total = wordsIn(items);
+  const longest = items.reduce((a, b) => ((b.words || 0) > (a.words || 0) ? b : a));
+  const [bestDay, bestWords] = [...sumBy(items, (h) => dayKey(h.createdAt))].sort((a, b) => b[1] - a[1])[0];
+  const spoken = items.reduce((n, h) => n + (h.durationMs || 0), 0) / 60000;
+  add('Dictations', items.length.toLocaleString(), `${Math.round(total / items.length).toLocaleString()} words on average`);
+  add('Longest dictation', plural(longest.words || 0, 'word', 'words'), `${longest.appName ? `${prettyApp(longest.appName)} · ` : ''}${fmtTime(longest.createdAt)}`);
+  add('Best day', plural(bestWords, 'word', 'words'), new Date(bestDay).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }));
+  add('Time speaking', fmtMinutes(spoken), 'microphone on');
 }
 
 async function loadDictionary() {
@@ -538,6 +857,7 @@ async function loadSettings() {
       state.settings = await tp.invoke('settings:get');
       renderMe();
     },
+    onDelete: deleteApiKey,
   });
   const out = $('set-output');
   out.textContent = '';
@@ -557,7 +877,7 @@ async function loadSettings() {
   $('set-margin').value = a.barMargin;
   $('margin-value').textContent = a.barMargin;
   $('set-screen').value = a.barScreen;
-  $('set-resultcard').value = a.resultCard || 'handsfree';
+  $('set-resultcard').value = a.resultCard === 'always' || a.resultCard === 'never' ? a.resultCard : 'auto';
   $('set-flowbar').checked = s.showFlowBar;
 
   await renderPermissions();
@@ -598,12 +918,18 @@ $('set-custom-save').addEventListener('click', async () => {
   $('custom-saved').textContent = 'Saved';
   setTimeout(() => { $('custom-saved').textContent = ''; }, 1500);
 });
-$('prov-remove').addEventListener('click', async () => {
-  if (!confirm('Remove your API key from this computer? Dictation stops until you add one again.')) return;
+async function deleteApiKey() {
+  const sure = await confirmDialog({
+    title: 'Delete your API key?',
+    message: 'The key is removed from this computer. Dictation stops until you add one again.',
+    confirmLabel: 'Delete key',
+    danger: true,
+  });
+  if (!sure) return;
   state.app = await tp.invoke('engine:clearKey');
   state.step = 1;
   go('setup');
-});
+}
 
 function wireSegmented(id, key) {
   document.querySelectorAll(`#${id} [data-value]`).forEach((b) => b.addEventListener('click', async () => {
@@ -716,12 +1042,59 @@ tp.on('hotkeys:recording', ({ target, label }) => {
 });
 tp.on('status', setStatus);
 
+const RING = 2 * Math.PI * 52;
+let update = { state: 'idle' };
+
+function renderUpdate(next) {
+  if (next) update = next;
+  const { state: s, version, installing } = update;
+  const percent = Math.max(0, Math.min(100, update.percent || 0));
+  const offered = (s === 'downloading' || s === 'ready') && !installing;
+  const button = $('tb-update');
+  button.classList.toggle('hidden', !offered);
+  if (offered) {
+    const done = s === 'ready';
+    button.classList.toggle('downloading', !done);
+    button.title = done ? `Install TalkPeak ${version}` : `Downloading TalkPeak ${version}`;
+    $('tb-update-fill').style.width = `${done ? 100 : percent}%`;
+    $('tb-update-label').textContent = done ? 'Install update' : `Updating ${percent}%`;
+  }
+
+  const overlay = $('update-overlay');
+  const failed = s === 'error';
+  const finishing = s === 'installing' || s === 'ready';
+  overlay.classList.toggle('hidden', !(installing || s === 'installing' || failed));
+  overlay.classList.toggle('installing', finishing);
+  overlay.classList.toggle('failed', failed);
+  const shown = failed ? 0 : finishing ? 100 : percent;
+  $('uo-progress').setAttribute('stroke-dasharray', String(RING));
+  $('uo-progress').setAttribute('stroke-dashoffset', String(RING * (1 - shown / 100)));
+  $('uo-bar').style.width = `${shown}%`;
+  $('uo-pct').textContent = failed ? '' : finishing ? 'Restarting…' : `${percent}%`;
+  $('uo-close').classList.toggle('hidden', !failed);
+  if (failed) {
+    $('uo-title').textContent = 'Update failed';
+    $('uo-sub').textContent = update.error || 'Something went wrong.';
+  } else if (finishing) {
+    $('uo-title').textContent = 'Installing update';
+    $('uo-sub').textContent = `TalkPeak ${version} is being installed and will open again by itself.`;
+  } else {
+    $('uo-title').textContent = 'Updating TalkPeak';
+    $('uo-sub').textContent = `Downloading version ${version}`;
+  }
+}
+
+$('tb-update').addEventListener('click', () => tp.invoke('update:install').then(renderUpdate));
+$('uo-close').addEventListener('click', () => tp.invoke('update:dismiss').then(renderUpdate));
+tp.on('update:changed', renderUpdate);
+
 (async function boot() {
   [state.info, state.settings, state.app] = await Promise.all([tp.invoke('app:info'), tp.invoke('settings:get'), tp.invoke('state:get')]);
   document.body.dataset.platform = state.info.platform;
   applyAccent();
   renderMe();
   setStatus(await tp.invoke('status:get'));
+  renderUpdate(await tp.invoke('update:get'));
   if (!state.app.ready) {
     state.step = 1;
     go('setup');

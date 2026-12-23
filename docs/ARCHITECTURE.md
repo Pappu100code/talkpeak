@@ -13,7 +13,7 @@ Main process
   engine/          presets.js (providers + models), prompts.js, text.js (shared with mobile),
                    provider.js (HTTP calls), localBackend.js (dictionary, snippets, stats)
 Flow Bar window    microphone, waveform, results card with Copy
-Main window        setup, home, dictionary, snippets, style, settings (themed title bar + dropdowns)
+Main window        setup, home, insights, dictionary, snippets, style, settings (themed title bar + dropdowns)
 ```
 
 ### One dictation

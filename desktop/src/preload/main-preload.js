@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const INVOKE = new Set([
   'app:info', 'app:openExternal', 'state:get', 'status:get',
-  'engine:testKey', 'engine:saveKey', 'engine:clearKey',
+  'engine:testKey', 'engine:saveKey', 'engine:getKey', 'engine:clearKey',
   'dictionary:list', 'dictionary:add', 'dictionary:remove',
   'snippets:list', 'snippets:save', 'snippets:remove',
   'settings:get', 'settings:set',
@@ -12,8 +12,9 @@ const INVOKE = new Set([
   'history:list', 'history:remove', 'history:clear', 'history:export',
   'clipboard:write',
   'permissions:status', 'permissions:requestMic', 'permissions:requestAccessibility',
+  'update:get', 'update:install', 'update:dismiss',
 ]);
-const EVENTS = new Set(['state:changed', 'history:changed', 'navigate', 'permissions:changed', 'hotkeys:recording', 'status']);
+const EVENTS = new Set(['state:changed', 'history:changed', 'navigate', 'permissions:changed', 'hotkeys:recording', 'status', 'update:changed']);
 
 contextBridge.exposeInMainWorld('tp', {
   async invoke(channel, ...args) {

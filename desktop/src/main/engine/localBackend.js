@@ -1,6 +1,6 @@
 'use strict';
 
-const { buildCleanupMessages, buildCommandMessages, tidyModelOutput } = require('./prompts');
+const { buildCleanupMessages, tidyModelOutput } = require('./prompts');
 const { applySnippets, countWords, weekStart } = require('./text');
 
 function dayStart(now = new Date()) {
@@ -173,32 +173,6 @@ class LocalBackend {
     return { text, raw, words, timings: { sttMs, llmMs }, usage: this.usage() };
   }
 
-  async command(payload) {
-    const audio = Buffer.from(payload.audio, 'base64');
-    const dictionary = this.library.get().words.map((w) => w.word);
-    const instruction = await this.provider.transcribe({
-      audio,
-      mimeType: payload.mimeType,
-      language: payload.language,
-      prompt: dictionary.join(', '),
-    });
-    if (!instruction) throw new LocalError("I didn't catch an instruction. Try again.", 'no_speech');
-    const text = tidyModelOutput(
-      await this.provider.complete(
-        buildCommandMessages({
-          instruction,
-          selectedText: String(payload.selectedText || '').slice(0, 20000),
-          appName: payload.appName,
-          dictionary,
-          customInstructions: payload.customInstructions,
-        }),
-        { maxTokens: 4096 },
-      ),
-    );
-    const words = countWords(text);
-    this.record(words);
-    return { text, instruction, words, usage: this.usage() };
-  }
 }
 
 LocalBackend.LIBRARY_DEFAULTS = { words: [], snippets: [], nextId: 1 };

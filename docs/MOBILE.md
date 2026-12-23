@@ -8,7 +8,7 @@ Phones don't let an app type into other apps the way a desktop does. iOS also bl
 
 1. Tap the mic, talk, tap ✓.
 2. The cleaned text appears in a card and is copied automatically.
-3. Paste it anywhere, or tap **Share**. **Change it** lets you speak an edit ("make it more polite").
+3. Paste it anywhere, or tap **Share**.
 
 ## Run it on your phone (development)
 
@@ -27,7 +27,7 @@ Expo Go (the store app) won't work here, because the app uses native modules (se
 
 ## Android APK
 
-The release workflow builds `TalkPeak-android.apk` automatically on every version tag. To build one yourself:
+Build the APK yourself, then attach it to the GitHub release as `TalkPeak-android.apk` (the website's Android button links to that name):
 
 ```bash
 cd mobile

@@ -3,7 +3,7 @@ import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, Share, Text
 import * as Clipboard from 'expo-clipboard';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Button, Card, H2, Muted, Segmented, Title } from '../components/ui';
-import { dictate, getLastRate, rewrite } from '../engine/dictate';
+import { dictate, getLastRate } from '../engine/dictate';
 import { resolveProvider } from '../engine/presets';
 import { addHistory, getApiKey, loadHistory, loadLibrary, removeHistory } from '../storage';
 import { SERIF, useTheme } from '../theme';
@@ -52,7 +52,6 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true });
   const rs = useAudioRecorderState(recorder, 70);
   const [status, setStatus] = useState('ready');
-  const [mode, setMode] = useState('dictate');
   const [levels, setLevels] = useState(() => new Array(BARS).fill(0));
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -75,7 +74,7 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
     });
   }, [rs.metering, status]);
 
-  async function start(nextMode = 'dictate') {
+  async function start() {
     setError('');
     const perm = await AudioModule.requestRecordingPermissionsAsync();
     if (!perm.granted) {
@@ -85,7 +84,6 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     peak.current = -160;
     setLevels(new Array(BARS).fill(0));
-    setMode(nextMode);
     await recorder.prepareToRecordAsync();
     recorder.record();
     setStatus('recording');
@@ -114,9 +112,7 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
     try {
       const apiKey = await getApiKey();
       const library = await loadLibrary();
-      const out = mode === 'rewrite' && result
-        ? await rewrite({ uri, apiKey, settings, library, selectedText: result.text })
-        : await dictate({ uri, apiKey, settings, library });
+      const out = await dictate({ uri, apiKey, settings, library });
       if (!out.text) {
         setError('No speech heard. Try again.');
       } else {
@@ -126,8 +122,8 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
           await Clipboard.setStringAsync(out.text);
           setCopied(true);
         }
-        if (settings.saveHistory) setHistory(await addHistory({ text: out.text, raw: out.raw, words: out.words, mode }));
-        else setHistory((prev) => [{ id: `t${Date.now()}`, createdAt: new Date().toISOString(), text: out.text, words: out.words, mode, ephemeral: true }, ...prev]);
+        if (settings.saveHistory) setHistory(await addHistory({ text: out.text, raw: out.raw, words: out.words }));
+        else setHistory((prev) => [{ id: `t${Date.now()}`, createdAt: new Date().toISOString(), text: out.text, words: out.words, ephemeral: true }, ...prev]);
       }
     } catch (err) {
       setError(err.message);
@@ -172,12 +168,12 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
         {status === 'recording' ? (
           <>
             <Wave levels={levels} color={t.accent} />
-            <Text style={{ color: t.muted, marginTop: 8, fontVariant: ['tabular-nums'] }}>{mode === 'rewrite' ? 'Say how to change it · ' : ''}{timer}</Text>
+            <Text style={{ color: t.muted, marginTop: 8, fontVariant: ['tabular-nums'] }}>{timer}</Text>
           </>
         ) : status === 'processing' ? (
           <View style={{ height: 76, alignItems: 'center', justifyContent: 'center', gap: 10 }}>
             <ActivityIndicator color={t.accent} />
-            <Muted>{mode === 'rewrite' ? 'Rewriting…' : 'Writing…'}</Muted>
+            <Muted>Writing…</Muted>
           </View>
         ) : (
           <View style={{ height: 76, alignItems: 'center', justifyContent: 'center' }}>
@@ -195,7 +191,7 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
             accessibilityRole="button"
             accessibilityLabel={status === 'recording' ? 'Finish' : 'Start dictation'}
             disabled={status === 'processing'}
-            onPress={() => (status === 'recording' ? stop(false) : start('dictate'))}
+            onPress={() => (status === 'recording' ? stop(false) : start())}
             style={({ pressed }) => ({
               width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center',
               backgroundColor: status === 'recording' ? t.rec : t.accent, opacity: pressed || status === 'processing' ? 0.8 : 1,
@@ -226,7 +222,6 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>
             <Button title={copied ? 'Copied' : 'Copy'} small onPress={async () => { await Clipboard.setStringAsync(result.text); setCopied(true); }} style={{ flex: 1 }} />
             <Button title="Share" kind="ghost" small onPress={() => Share.share({ message: result.text })} style={{ flex: 1 }} />
-            <Button title="Change it" kind="ghost" small onPress={() => start('rewrite')} disabled={status !== 'ready'} style={{ flex: 1 }} />
           </View>
         </Card>
       ) : null}

@@ -25,7 +25,7 @@ const LANGUAGE_NAMES = {
 
 // dictated text must not be able to close our tags
 function fence(text) {
-  return String(text).replace(/<\/?\s*(transcript|selected_text|instruction|preferences)\s*>/gi, '');
+  return String(text).replace(/<\/?\s*(transcript|preferences)\s*>/gi, '');
 }
 
 function languageRule(outputLanguage) {
@@ -71,26 +71,6 @@ function buildCleanupMessages({ transcript, style, category, appName, dictionary
   ];
 }
 
-function buildCommandMessages({ instruction, selectedText, appName, dictionary, customInstructions }) {
-  const hasSelection = Boolean(selectedText && selectedText.trim());
-  const system = [
-    'You are the editing engine inside a voice dictation app. The user spoke an instruction, given inside <instruction> tags.',
-    hasSelection
-      ? 'Apply the instruction to the text inside <selected_text> tags. Output only the rewritten text that should replace the selection.'
-      : 'No text is selected. Write the text the instruction asks for, ready to be typed into the active app. Output only that text.',
-    'Never add preamble, explanations, quotes or tags. Keep the original language unless the instruction asks for a translation.',
-  ];
-  if (appName) system.push(`The active app is "${fence(appName).slice(0, 80)}".`);
-  if (dictionary && dictionary.length) system.push(`Preferred spellings: ${dictionary.slice(0, 300).map(fence).join(', ')}.`);
-  system.push(preferencesBlock(customInstructions));
-  let user = `<instruction>${fence(instruction)}</instruction>`;
-  if (hasSelection) user += `\n<selected_text>${fence(selectedText)}</selected_text>`;
-  return [
-    { role: 'system', content: system.filter(Boolean).join('\n') },
-    { role: 'user', content: user },
-  ];
-}
-
 function tidyModelOutput(text) {
   let out = String(text || '').trim();
   out = out.replace(/^<transcript>|<\/transcript>$/gi, '').trim();
@@ -99,4 +79,4 @@ function tidyModelOutput(text) {
   return out.trim();
 }
 
-module.exports = { buildCleanupMessages, buildCommandMessages, tidyModelOutput, LANGUAGE_NAMES };
+module.exports = { buildCleanupMessages, tidyModelOutput, LANGUAGE_NAMES };

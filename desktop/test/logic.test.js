@@ -125,9 +125,8 @@ function fakeDeps(overrides = {}) {
     },
     api: {
       dictate: async (p) => { log.push(`api:dictate:${p.category}:${p.style}:${p.appName}`); return { text: 'Hello there.', raw: 'um hello there', words: 2, usage: { wordsThisWeek: 2 } }; },
-      command: async (p) => { log.push(`api:command:${p.selectedText}`); return { text: 'HELLO', words: 1 }; },
     },
-    typer: { pasteText: async (t) => log.push(`paste:${t}`), copySelection: async () => 'hello' },
+    typer: { pasteText: async (t) => log.push(`paste:${t}`) },
     hotkeys: { waitForModifiersReleased: async () => {} },
     history: { add: (e) => log.push(`history:${e.text}`) },
     holdKeyLabel: () => 'Right Ctrl',
@@ -145,8 +144,8 @@ const audio = (ms, peak = 0.2) => ({ buffer: new Uint8Array([1, 2, 3]).buffer, m
 test('dictation: full flow sends context, pastes and saves history', async () => {
   const deps = fakeDeps();
   const c = new DictationController(deps);
-  assert.equal(c.start('dictate', 'hold'), true);
-  assert.equal(c.start('dictate', 'hold'), false, 'no double start');
+  assert.equal(c.start('hold'), true);
+  assert.equal(c.start('hold'), false, 'no double start');
   assert.equal(c.state, 'recording');
   c.stop();
   assert.equal(c.state, 'processing');
@@ -162,10 +161,10 @@ test('dictation: full flow sends context, pastes and saves history', async () =>
 test('dictation: short taps and silence are not sent', async () => {
   const deps = fakeDeps();
   const c = new DictationController(deps);
-  c.start('dictate', 'hold');
+  c.start('hold');
   c.stop();
   await c.handleAudio(audio(100));
-  c.start('dictate', 'toggle');
+  c.start('toggle');
   c.stop();
   await c.handleAudio(audio(3000, 0.001));
   assert.ok(!deps.log.some((l) => l.startsWith('api:')));
@@ -198,7 +197,7 @@ test('dictation: bad key sends you to setup; paste failure falls back to clipboa
   assert.ok(deps.log.includes('signin'));
   assert.equal(c.state, 'idle');
 
-  const deps2 = fakeDeps({ typer: { pasteText: async () => { throw new Error('no a11y'); }, copySelection: async () => '' } });
+  const deps2 = fakeDeps({ typer: { pasteText: async () => { throw new Error('no a11y'); } } });
   const c2 = new DictationController(deps2);
   c2.start(); c2.stop();
   await c2.handleAudio(audio(2000));
@@ -206,14 +205,27 @@ test('dictation: bad key sends you to setup; paste failure falls back to clipboa
   assert.ok(deps2.log.includes('fb:result:2:copied:Hello there.'));
 });
 
-test('dictation: command mode sends the selected text', async () => {
+test('dictation: with no text box focused the text is copied, not pasted', async () => {
+  const deps = fakeDeps({ canType: async () => false });
+  const c = new DictationController(deps);
+  c.start('toggle');
+  c.stop();
+  await c.handleAudio(audio(2000));
+  assert.ok(!deps.log.some((l) => l.startsWith('paste:')));
+  assert.ok(deps.log.includes('clip:Hello there.'));
+  assert.ok(deps.log.includes('fb:result:2:copied:Hello there.'));
+});
+
+test('dictation: hands-free toggle starts and stops', async () => {
   const deps = fakeDeps();
   const c = new DictationController(deps);
-  c.toggle('command');
-  c.toggle('command');
+  assert.equal(c.toggle(), true);
+  assert.equal(c.session.source, 'toggle');
+  assert.equal(c.toggle(), true);
+  assert.equal(c.state, 'processing');
   await c.handleAudio(audio(1500));
-  assert.ok(deps.log.includes('api:command:hello'));
-  assert.ok(deps.log.includes('paste:HELLO'));
+  assert.ok(deps.log.includes('paste:Hello there.'));
+  assert.equal(c.state, 'idle');
 });
 
 test('dictation: signed-out users are sent to sign in', () => {

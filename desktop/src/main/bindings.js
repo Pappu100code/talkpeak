@@ -119,7 +119,6 @@ class Keymap {
       hold: [mac ? k.AltRight : k.CtrlRight],
       toggle: [mac ? k.Meta : k.Ctrl, k.Shift, k.Space],
       enter: [],
-      command: [k.Alt, k.Shift, k.Space],
       pasteLast: [k.Alt, k.Shift, k.Z],
       copyLast: [k.Alt, k.Shift, k.X],
     };

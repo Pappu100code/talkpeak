@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
   provider: { preset: 'groq', baseUrl: '', model: 'default', sttModel: '', llmModel: '' },
   bindings: null,
   doubleTapHandsFree: true,
-  appearance: { theme: 'system', accent: 'clay', barPosition: 'bottom-center', barSize: 'medium', barMargin: 12, barScreen: 'cursor', resultCard: 'handsfree' },
+  appearance: { theme: 'system', accent: 'clay', barPosition: 'bottom-center', barSize: 'medium', barMargin: 12, barScreen: 'cursor', resultCard: 'auto' },
   micDeviceId: 'default',
   language: 'auto',
   outputLanguage: 'same',
@@ -73,7 +73,8 @@ function writeSecret(store, value) {
   else store.replace({ plain: value });
 }
 
-let apiKey = readSecret(keyStore);
+// read in whenReady: safeStorage can't decrypt before the app is ready, so the key looked missing
+let apiKey = null;
 const rateLimits = {};
 const provider = createProvider({
   getConfig: () => settings().provider,
@@ -295,10 +296,10 @@ const flowbar = {
   },
   stopRecording() { this.send('flowbar:stop'); },
   cancelRecording() { this.send('flowbar:cancel'); },
-  processing(mode) {
+  processing() {
     clearTimeout(flashTimer);
     this.show();
-    this.send('flowbar:state', { state: 'processing', mode });
+    this.send('flowbar:state', { state: 'processing' });
     setStatus('processing');
   },
   flash(kind, message) {
@@ -308,12 +309,12 @@ const flowbar = {
     flashTimer = setTimeout(() => this.idle(), kind === 'error' ? 3500 : 2200);
     setStatus('ready');
   },
-  result({ text, words, pasted, mode, source }) {
+  // the card is for text that had nowhere to go, unless the user asked to always see it
+  result({ text, words, pasted, preview = false }) {
     clearTimeout(flashTimer);
     this.show();
     const pref = settings().appearance.resultCard;
-    const handsFree = mode !== 'command' && (source === 'toggle' || source === 'click');
-    const showCard = pref === 'always' || (pref === 'handsfree' && handsFree);
+    const showCard = preview || pref === 'always' || (pref !== 'never' && !pasted);
     this.send('flowbar:state', { state: 'result', text, words, pasted, showCard });
     setStatus('ready');
   },
@@ -327,7 +328,11 @@ const flowbar = {
   },
 };
 
-const bindings = () => ({ ...keymap.defaults(), ...(settings().bindings || {}) });
+const bindings = () => {
+  const saved = settings().bindings || {};
+  const defaults = keymap.defaults();
+  return Object.fromEntries(ACTION_NAMES.map((name) => [name, saved[name] ?? defaults[name]]));
+};
 const holdKeyLabel = () => keymap.label(bindings().hold);
 const bindingLabels = () => {
   const b = bindings();
@@ -345,7 +350,7 @@ function previewFlowBar() {
   if (!flowWindow || flowWindow.isDestroyed() || (controller && controller.state !== 'idle')) return;
   const { w, h } = flowSize();
   flowWindow.setSize(w, h);
-  flowbar.result({ text: 'This is where your text shows up after you dictate. Click Copy to put it on the clipboard.', words: 17, pasted: true });
+  flowbar.result({ text: 'This is where your text shows up when there is no text box to type into. Click Copy to put it on the clipboard.', words: 21, pasted: false, preview: true });
 }
 
 function trayIcon() {
@@ -364,7 +369,7 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open TalkPeak', click: () => showMain() },
     { type: 'separator' },
-    { label: `Start dictation (${bindingLabels().toggle})`, enabled: ready(), click: () => controller.toggle('dictate') },
+    { label: `Start dictation (${bindingLabels().toggle})`, enabled: ready(), click: () => controller.toggle() },
     { label: 'Paste last dictation', enabled: Boolean(last), click: () => typer.pasteText(last).catch(() => clipboard.writeText(last)) },
     { label: 'Copy last dictation', enabled: Boolean(last), click: () => clipboard.writeText(last) },
     { type: 'separator' },
@@ -372,6 +377,7 @@ function refreshTray() {
       ? { label: `${PRESETS[p.preset].label} · ${p.modelLabel}`, enabled: false }
       : { label: 'Add your API key…', click: () => showMain('setup') },
     { label: 'Settings…', click: () => showMain('settings') },
+    ...(update.state === 'ready' ? [{ label: `Install update (${update.version})`, click: () => { showMain(); installUpdate(); } }] : []),
     { type: 'separator' },
     { label: 'Quit TalkPeak', role: 'quit' },
   ]));
@@ -400,9 +406,7 @@ function notify(kind, message) {
 
 async function runShortcut(name) {
   if (name === 'toggle') {
-    controller.toggle('dictate');
-  } else if (name === 'command') {
-    controller.toggle('command');
+    controller.toggle();
   } else if (name === 'enter') {
     await hotkeys.waitForModifiersReleased();
     typer.pressEnter();
@@ -428,6 +432,7 @@ function setupDictation() {
     isSignedIn: ready,
     getSettings: settings,
     getFrontApp: activeApp.getFrontApp,
+    canType: activeApp.hasTextFocus,
     flowbar,
     api: engine,
     typer,
@@ -459,10 +464,10 @@ function setupDictation() {
       }
       if (settings().doubleTapHandsFree && Date.now() - lastTapAt < DOUBLE_TAP_MS) {
         lastTapAt = 0;
-        controller.start('dictate', 'toggle');
+        controller.start('toggle');
         return;
       }
-      controller.start('dictate', 'hold');
+      controller.start('hold');
     },
     onHoldEnd: (ms) => {
       if (controller.session?.source !== 'hold') return;
@@ -531,7 +536,7 @@ const SETTINGS_SCHEMA = {
     && (v.barSize === undefined || v.barSize in BAR_SCALE)
     && (v.barMargin === undefined || (Number.isFinite(v.barMargin) && v.barMargin >= 0 && v.barMargin <= 200))
     && (v.barScreen === undefined || ['cursor', 'primary'].includes(v.barScreen))
-    && (v.resultCard === undefined || ['handsfree', 'always', 'never'].includes(v.resultCard)),
+    && (v.resultCard === undefined || ['auto', 'handsfree', 'always', 'never'].includes(v.resultCard)),
   doubleTapHandsFree: 'boolean',
   micDeviceId: 'string',
   language: (v) => typeof v === 'string' && /^(auto|[a-z]{2,3})$/.test(v),
@@ -635,6 +640,8 @@ function registerIpc() {
     sendToMain('state:changed', appState());
     return appState();
   });
+  // self-hosted servers get the placeholder "none"; that isn't worth showing
+  handle('engine:getKey', () => (apiKey && apiKey !== 'none' ? apiKey : ''));
   handle('engine:clearKey', () => {
     apiKey = null;
     writeSecret(keyStore, null);
@@ -665,8 +672,19 @@ function registerIpc() {
       if (keys.some((k) => k.startsWith('bar'))) previewFlowBar();
     }
     if ('showFlowBar' in clean) flowbar.idle();
+    if (clean.autoUpdate) checkForUpdates();
     refreshTray();
     return { settings: next, errors: [] };
+  });
+
+  handle('update:get', () => ({ ...update }));
+  handle('update:install', () => {
+    installUpdate();
+    return { ...update };
+  });
+  handle('update:dismiss', () => {
+    setUpdate({ state: 'idle', installing: false, error: '' });
+    return { ...update };
   });
 
   handle('hotkeys:record', async (target) => {
@@ -733,7 +751,7 @@ function registerIpc() {
   ipcMain.on('flowbar:click', (event) => {
     if (!fromFlowbar(event)) return;
     if (controller.state === 'recording') controller.stop();
-    else if (controller.state === 'idle') controller.start('dictate', 'click');
+    else if (controller.state === 'idle') controller.start('click');
   });
   ipcMain.on('flowbar:cancel', (event) => {
     if (fromFlowbar(event)) controller.cancel('user');
@@ -753,23 +771,104 @@ function registerIpc() {
   });
 }
 
-function checkForUpdates() {
-  if (!app.isPackaged || !settings().autoUpdate) return;
-  let autoUpdater;
+// idle → downloading → ready → installing; "installing" is also true while the user waits for a download
+const update = { state: 'idle', version: '', percent: 0, installing: false, error: '' };
+let updater = null;
+let updateTimer = null;
+let fakeUpdates = false;
+
+function setUpdate(patch) {
+  const stateChanged = patch.state !== undefined && patch.state !== update.state;
+  Object.assign(update, patch);
+  sendToMain('update:changed', { ...update });
+  if (stateChanged) refreshTray();
+}
+
+function getUpdater() {
+  if (updater) return updater;
   try {
-    ({ autoUpdater } = require('electron-updater'));
+    ({ autoUpdater: updater } = require('electron-updater'));
   } catch {
+    return null;
+  }
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  updater.on('update-available', (info) => setUpdate({ state: 'downloading', version: info.version, percent: 0, error: '' }));
+  updater.on('download-progress', (p) => setUpdate({ percent: Math.round(p.percent || 0) }));
+  updater.on('update-downloaded', (info) => updateReady(info.version));
+  updater.on('error', (err) => {
+    console.warn('[update]', err.message);
+    // stay quiet offline; only speak up when someone is watching the install screen
+    if (update.installing) setUpdate({ state: 'error', installing: false, error: 'The update could not be downloaded. Check your connection and try again later.' });
+    else if (update.state === 'downloading') setUpdate({ state: 'idle' });
+  });
+  return updater;
+}
+
+function updateReady(version) {
+  setUpdate({ state: 'ready', version, percent: 100 });
+  if (update.installing) {
+    installUpdate();
     return;
   }
-  autoUpdater.autoDownload = true;
-  autoUpdater.on('update-downloaded', (info) => {
-    if (Notification.isSupported()) {
-      new Notification({ title: 'TalkPeak update ready', body: `Version ${info.version} installs when you quit TalkPeak.` }).show();
+  if (Notification.isSupported() && !(mainWindow && mainWindow.isVisible())) {
+    const note = new Notification({ title: 'TalkPeak update ready', body: `Version ${version} is ready to install.` });
+    note.on('click', () => showMain());
+    note.show();
+  }
+}
+
+function checkForUpdates() {
+  if (!settings().autoUpdate) return;
+  if (!app.isPackaged) {
+    if (process.argv.includes('--fake-update')) simulateUpdate();
+    return;
+  }
+  const u = getUpdater();
+  if (!u) return;
+  if (update.state === 'idle' || update.state === 'error') u.checkForUpdates().catch(() => {});
+  if (!updateTimer) {
+    updateTimer = setInterval(() => {
+      if (settings().autoUpdate && update.state === 'idle') u.checkForUpdates().catch(() => {});
+    }, 6 * 3600 * 1000);
+    updateTimer.unref?.();
+  }
+}
+
+function installUpdate() {
+  if (update.state === 'downloading') {
+    setUpdate({ installing: true });
+    return;
+  }
+  if (update.state !== 'ready') return;
+  setUpdate({ state: 'installing', installing: true });
+  // give the install screen a moment before the window closes
+  setTimeout(() => {
+    if (fakeUpdates) {
+      setUpdate({ state: 'idle', version: '', percent: 0, installing: false });
+      return;
     }
-  });
-  autoUpdater.on('error', (err) => console.warn('[update]', err.message));
-  autoUpdater.checkForUpdates().catch(() => {});
-  setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 6 * 3600 * 1000).unref();
+    quitting = true;
+    updater.quitAndInstall(true, true);
+  }, 1800);
+}
+
+// npm start -- --fake-update plays the whole update flow without a real release
+function simulateUpdate() {
+  fakeUpdates = true;
+  setTimeout(() => {
+    setUpdate({ state: 'downloading', version: '9.9.9', percent: 0, error: '' });
+    let percent = 0;
+    const timer = setInterval(() => {
+      percent = Math.min(100, percent + 3 + Math.random() * 6);
+      if (percent < 100) {
+        setUpdate({ percent: Math.round(percent) });
+        return;
+      }
+      clearInterval(timer);
+      updateReady('9.9.9');
+    }, 350);
+  }, 2500);
 }
 
 app.on('second-instance', () => showMain());
@@ -793,6 +892,7 @@ function startupFailed(err) {
 }
 
 app.whenReady().then(() => {
+  apiKey = readSecret(keyStore);
   if (process.platform === 'win32') app.setAppUserModelId('app.talkpeak.desktop');
 
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {

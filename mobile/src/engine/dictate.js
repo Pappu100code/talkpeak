@@ -1,5 +1,5 @@
 import { resolveProvider } from './presets';
-import { buildCleanupMessages, buildCommandMessages, tidyModelOutput } from './prompts';
+import { buildCleanupMessages, tidyModelOutput } from './prompts';
 import { applySnippets, countWords } from './text';
 
 export class ProviderError extends Error {
@@ -123,17 +123,4 @@ export async function dictate({ uri, apiKey, settings, library }) {
   }
   text = applySnippets(text, library.snippets);
   return { text, raw, words: countWords(text) };
-}
-
-export async function rewrite({ uri, apiKey, settings, library, selectedText }) {
-  const dictionary = library.words.map((w) => w.word);
-  const instruction = await transcribe({ uri, apiKey, provider: settings.provider, language: settings.language, prompt: dictionary.join(', ') });
-  if (!instruction) throw new ProviderError("I didn't catch an instruction. Try again.", 'no_speech');
-  const text = tidyModelOutput(await complete({
-    apiKey,
-    provider: settings.provider,
-    maxTokens: 4096,
-    messages: buildCommandMessages({ instruction, selectedText, appName: '', dictionary, customInstructions: settings.customInstructions }),
-  }));
-  return { text, raw: instruction, words: countWords(text) };
 }

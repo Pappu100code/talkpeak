@@ -1,116 +1,186 @@
-# TalkPeak
+<p align="center">
+  <img src="website/assets/icon-512.png" alt="TalkPeak logo" width="96" height="96">
+</p>
 
-Voice dictation for Mac, Windows, Linux, iPhone and Android. Hold a key, talk, let go, and clean, punctuated text appears wherever your cursor is.
+<h1 align="center">TalkPeak</h1>
 
-There are no accounts and no servers. Each person pastes their own API key (Groq's is free), and recordings go straight from their device to that provider.
+<p align="center">
+  <b>Say it the way you think. TalkPeak writes it down.</b><br>
+  Hold a key, talk, let go. Clean, punctuated text is typed into any app, in the right tone.
+</p>
+
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/github/v/release/Pappu100code/talkpeak?style=flat-square&color=c96442&label=release" alt="Latest release"></a>
+  <a href="../../releases"><img src="https://img.shields.io/github/downloads/Pappu100code/talkpeak/total?style=flat-square&color=2f7d4f&label=downloads" alt="Downloads"></a>
+  <img src="https://img.shields.io/badge/platforms-Windows%20·%20macOS%20·%20Linux%20·%20Android%20·%20iOS-3d3d3a?style=flat-square" alt="Platforms">
+  <img src="https://img.shields.io/badge/account-not%20needed-73726c?style=flat-square" alt="No account needed">
+</p>
+
+<p align="center">
+  <a href="../../releases/latest/download/TalkPeak-Setup-x64.exe"><img src="https://img.shields.io/badge/Download%20for%20Windows-c96442?style=for-the-badge&logo=windows&logoColor=white" alt="Download for Windows"></a>
+  &nbsp;
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/All%20downloads-1f1e1d?style=for-the-badge&logo=github&logoColor=white" alt="All downloads"></a>
+</p>
+
+<br>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/assets/screens/home-dark.jpg">
+    <img src="website/assets/screens/home-light.jpg" alt="The TalkPeak home screen with shortcuts, word counts and dictation history" width="880">
+  </picture>
+</p>
+
+<br>
+
+No account and no TalkPeak server. You paste your own API key ([Groq's is free](https://console.groq.com/keys)), and your voice goes straight from your device to the provider you picked.
+
+## How it works
+
+| 1. Hold your key | 2. Talk normally | 3. Let go |
+|---|---|---|
+| Any key or combination (<kbd>Right Ctrl</kbd>, <kbd>F13</kbd>, <kbd>Ctrl</kbd>+<kbd>Space</kbd>) or a mouse side button. | Pause, ramble, change your mind. "Um", "uh" and false starts disappear, and your corrections are applied. | Polished text lands at your cursor in about a second: formal in email, relaxed in chat. |
+
+## Features
+
+| | |
+|---|---|
+| **Cleans up as you go** | Removes filler words and stutters, applies self-corrections, adds punctuation and paragraphs. |
+| **The right tone per app** | Formal in email, casual in Slack, very casual in texts. Set it once for each kind of app. |
+| **Speak one, type another** | Talk in Hindi and get English, or any of 26 languages. Mixed-language speech works too. |
+| **Any key, any mouse button** | Push to talk, hands-free (or double tap), Press Enter, paste last and copy last. Record any key, combination or mouse button. |
+| **Flow Bar** | A small pill with a live waveform that never steals focus. Put it in any of 8 positions, in 3 sizes. |
+| **Text card** | If there's no text box to type into, your words go to the clipboard and show up with a Copy button. |
+| **Insights** | Words per day, speaking speed, streak, time saved and the apps you dictate into most. |
+| **Your dictionary and snippets** | Names and jargon spelled your way. Say "my calendar link" and the full URL is typed. |
+| **Updates itself** | New versions download in the background. One click installs them. |
+| **Private by design** | Your key is encrypted by the OS. History, dictionary and settings never leave your device. |
+
+## A look inside
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="website/assets/screens/setup-dark.jpg">
+        <img src="website/assets/screens/setup-light.jpg" alt="Setup screen">
+      </picture>
+      <p><b>Set up in a minute.</b> Your name, where the AI runs, and a key. The key is checked before it's saved.</p>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="website/assets/screens/shortcuts-dark.jpg">
+        <img src="website/assets/screens/shortcuts-light.jpg" alt="Shortcut settings">
+      </picture>
+      <p><b>Press it to set it.</b> Click Change and press what you want: one key, a combination or a mouse button.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="website/assets/screens/appearance-dark.jpg">
+        <img src="website/assets/screens/appearance-light.jpg" alt="Appearance settings">
+      </picture>
+      <p><b>Make it yours.</b> Light, dark or system theme, five accent colours, and the Flow Bar wherever you want it.</p>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="website/assets/screens/style-dark.jpg">
+        <img src="website/assets/screens/style-light.jpg" alt="Style settings">
+      </picture>
+      <p><b>Tone that fits the app.</b> TalkPeak knows when you're in email, chat, docs, code or an AI assistant.</p>
+    </td>
+  </tr>
+</table>
+
+<sub>Screenshots follow your GitHub theme: switch GitHub to dark mode to see the dark versions.</sub>
+
+## TalkPeak models
+
+Pick by speed, not by vendor. Each TalkPeak model maps to a speech model and a writing model on the provider you connected. Most people leave it on **Use default models**.
+
+| Model | Best for | Groq (free key) | OpenAI |
+|---|---|---|---|
+| **Fast** | Quick replies and chat | whisper-large-v3-turbo + gpt-oss-20b | gpt-4o-mini-transcribe + gpt-4o-mini |
+| **v1** (default) | Everyday writing | whisper-large-v3-turbo + gpt-oss-120b | gpt-4o-mini-transcribe + gpt-4.1-mini |
+| **v2** | Names, accents, noisy rooms | whisper-large-v3 + gpt-oss-120b | gpt-4o-transcribe + gpt-4.1-mini |
+| **Slow** | Long, careful writing | whisper-large-v3 + gpt-oss-120b, more reasoning | gpt-4o-transcribe + gpt-4.1 |
+
+**Custom models…** takes any two model names your key can use, and **Your own server** works with any OpenAI-compatible endpoint. The mapping lives in [`desktop/src/main/engine/presets.js`](desktop/src/main/engine/presets.js).
 
 ## Download
 
-Get the latest build from the [Releases](../../releases/latest) page, or from the website once it's live.
-
-| Platform | File |
+| Platform | Get it |
 |---|---|
-| macOS (Apple Silicon / Intel) | `TalkPeak-mac-arm64.dmg` / `TalkPeak-mac-x64.dmg` |
-| Windows 10 and 11 | `TalkPeak-Setup-x64.exe` |
-| Linux (X11) | `TalkPeak-linux-x64.AppImage` or `.deb` |
-| Android 8+ | `TalkPeak-android.apk` |
-| iPhone (iOS 15+) | TestFlight, see [docs/MOBILE.md](docs/MOBILE.md) |
+| **Windows 10 and 11** | [`TalkPeak-Setup-x64.exe`](../../releases/latest/download/TalkPeak-Setup-x64.exe) |
+| **macOS** (Apple Silicon and Intel) | Build from source for now, see [docs/BUILD-DESKTOP.md](docs/BUILD-DESKTOP.md) |
+| **Linux** (X11) | Build from source for now, see [docs/BUILD-DESKTOP.md](docs/BUILD-DESKTOP.md) |
+| **Android 8+** | Build from source for now, see [docs/MOBILE.md](docs/MOBILE.md) |
+| **iPhone** (iOS 15+) | TestFlight, see [docs/MOBILE.md](docs/MOBILE.md) |
 
-## First run
+Windows shows "Windows protected your PC" because the installer isn't code-signed yet. Click **More info → Run anyway**.
 
-1. Type your name (it's prefilled from your computer's user name).
-2. Pick where the AI runs: **Groq** (free key), **OpenAI** (paid), or **your own server**.
-3. Pick a model, or leave it on **Use default models**:
+### First run
 
-   | TalkPeak model | Groq | OpenAI |
-   |---|---|---|
-   | Fast | whisper-large-v3-turbo + gpt-oss-20b | gpt-4o-mini-transcribe + gpt-4o-mini |
-   | v1 (default) | whisper-large-v3-turbo + gpt-oss-120b | gpt-4o-mini-transcribe + gpt-4.1-mini |
-   | v2 | whisper-large-v3 + gpt-oss-120b | gpt-4o-transcribe + gpt-4.1-mini |
-   | Slow | whisper-large-v3 + gpt-oss-120b, more reasoning | gpt-4o-transcribe + gpt-4.1 |
+1. Type your name. It's filled in from your computer's user name.
+2. Pick where the AI runs: **Groq** (free key), **OpenAI** (paid) or **your own server**.
+3. Pick a model, or leave it on **Use default models**.
+4. Paste your API key. TalkPeak checks it, then asks for the microphone (and Accessibility on Mac).
 
-   **Custom models…** lets you type any two model names. The mapping lives in one file, `desktop/src/main/engine/presets.js`, so you can point a TalkPeak model at different provider models later without touching the app.
-4. Paste the API key. TalkPeak checks it, then asks for the microphone (and Accessibility on Mac).
+## On your phone
 
-A free Groq key: <https://console.groq.com/keys>.
+The iPhone and Android app uses the same engine, models and settings. Tap to talk, tap to finish, and your text is already on the clipboard, ready to paste into WhatsApp, Mail or anything else. The API key is kept in the iOS Keychain or Android Keystore.
 
-## What's in this repo
+## Build from source
 
-| Folder | What it is |
-|---|---|
-| `desktop/` | Electron app for macOS, Windows and Linux |
-| `mobile/` | Expo / React Native app for iOS and Android |
-| `website/` | Product site (light/dark theme, app tour, features, models, mobile, downloads), published to GitHub Pages |
-| `scripts/` | Icon generator and the engine sync script |
-| `docs/` | Architecture, desktop build guide, mobile build guide |
-
-The dictation engine (`presets.js`, `prompts.js`, `text.js`) is shared. It lives in `desktop/src/main/engine/` and is copied into `mobile/src/engine/` by `node scripts/sync-engine.mjs`. A test fails if the copies drift apart.
-
-## Run from source
-
-Desktop (Node.js 22+):
+Desktop (Node.js 22 or newer):
 
 ```bash
 cd desktop
 npm install
-npm start
+npm start        # run it
+npm test         # run the tests
+npm run dist:win # build the Windows installer (dist:mac, dist:linux on those systems)
 ```
 
-Mobile (Node.js 22+, plus Android Studio or Xcode for a device build):
+Mobile (Node.js 22 or newer, plus Android Studio or Xcode):
 
 ```bash
 cd mobile
 npm install
-npx expo install --fix   # aligns package versions with your Expo SDK
-npx expo run:android     # or: npx expo run:ios
+npx expo install --fix
+npx expo run:android   # or: npx expo run:ios
 ```
 
-Tests:
+| Folder | What's inside |
+|---|---|
+| [`desktop/`](desktop) | Electron app for Windows, macOS and Linux |
+| [`mobile/`](mobile) | Expo / React Native app for iOS and Android |
+| [`website/`](website) | The product site, with light and dark themes |
+| [`scripts/`](scripts) | Icon generator and the engine sync script |
+| [`docs/`](docs) | [Architecture](docs/ARCHITECTURE.md), [desktop build](docs/BUILD-DESKTOP.md), [mobile build](docs/MOBILE.md) |
 
-```bash
-cd desktop && npm test
-```
+The dictation engine (`presets.js`, `prompts.js`, `text.js`) lives in `desktop/src/main/engine/` and is copied into `mobile/src/engine/` by `node scripts/sync-engine.mjs`. A test fails if the copies drift apart.
 
-## Releasing
+### Releasing
 
-Bump `version` in `desktop/package.json` and `mobile/app.json`, then:
+1. Bump `version` in `desktop/package.json` and `mobile/app.json`, then run `npm run dist:win` in `desktop/`.
+2. Create a GitHub release with the same version tag, for example `v1.0.1`.
+3. Upload the installers, their `.blockmap` files and `latest.yml` from `desktop/dist`.
 
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+Installed copies find the new release, download it in the background and offer to install it. To try the update screens without a real release, run `npm start -- --fake-update`.
 
-`.github/workflows/release.yml` builds the Mac, Windows, Linux and Android installers and attaches them to the release. Installed desktop apps update themselves from new releases.
+## Good to know
 
-The screenshots in `website/assets/screens/` are real captures of the desktop app in light and dark mode. Re-take them after UI changes so the site stays accurate.
+- **iPhone:** iOS doesn't let keyboards use the microphone, so you dictate in TalkPeak and paste.
+- **Linux:** global shortcuts and typing into other apps need an X11 session. On Wayland, use the Flow Bar button.
+- **macOS:** auto-update needs a signed build (an Apple rule).
+- **Windows:** TalkPeak can't type into apps running as Administrator unless it runs as Administrator too.
+- **Offline:** not yet. Speech goes to the provider you picked.
 
-Before the first release, set `REPO` in `website/assets/site.js` and `repository` in `desktop/package.json` to your GitHub repo.
+<br>
 
-The website publishes from `website/` through `.github/workflows/pages.yml`. Turn it on once under **Settings → Pages → Source: GitHub Actions**.
-
-## Desktop features
-
-- Shortcuts recorded from real input: one key, a combination, or a mouse button, for hold-to-talk, hands-free and command mode. `Esc` cancels.
-- Flow Bar: a floating pill with a live waveform, in any of 8 screen positions and 3 sizes, on the screen of your choice.
-- Text card: after a hands-free dictation, the Flow Bar shows the full text with Copy and Close buttons. Hold-to-talk and command mode only show a small confirmation. You can change this in Settings → Appearance.
-- Usage in the sidebar: dictations and words today, plus the API requests left on your key (from the provider's rate-limit headers) and when they refill.
-- Title bar status light: green "Ready" (breathing) and red "Listening" (pulsing).
-- Writing style per app type, translation while you speak (26 languages), custom instructions.
-- Dictionary, snippets, searchable history. Everything is stored on the computer, and the API key is encrypted by the OS keychain.
-- Light, dark and system themes, five accent colours, themed dropdowns and scrollbars.
-
-## Mobile features
-
-- Tap to talk, tap to finish. A live waveform and an animated status light show what's happening.
-- The text card has Copy and Share, plus **Change it**: speak an instruction like "make it shorter".
-- Auto-copy, so you can paste straight into WhatsApp, Mail or anything else.
-- The same setup flow, models, styles, languages, dictionary and snippets as desktop. The API key is kept in the iOS Keychain or Android Keystore.
-
-## Limits
-
-- **iPhone:** iOS doesn't allow keyboard extensions to use the microphone, so TalkPeak can't type directly into other apps. You dictate in TalkPeak, then paste.
-- **Android:** the same flow for now. A TalkPeak keyboard (IME) is possible later.
-- **Linux:** global shortcuts and typing into other apps need an X11 session. Wayland blocks both, so use the Flow Bar button there. App detection uses `xdotool` if it's installed.
-- **macOS:** auto-update only works for signed builds (an Apple rule).
-- **Windows:** TalkPeak can't type into apps running as Administrator unless it also runs as Administrator.
-- No offline mode yet. Speech goes to the provider you picked.
+<p align="center">
+  <img src="website/assets/logo.svg" alt="" width="28" height="28"><br>
+  <sub>TalkPeak · Write at the speed you think.</sub>
+</p>

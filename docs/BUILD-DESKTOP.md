@@ -1,6 +1,6 @@
 # Building the TalkPeak desktop app for Mac, Windows and Linux
 
-The app is built with Electron and packaged with electron-builder. You build the Mac version on a Mac and the Windows version on Windows. To build both without owning both, push a tag and let GitHub Actions build them (see step 6).
+The app is built with Electron and packaged with electron-builder. You build the Mac version on a Mac, the Windows version on Windows and the Linux version on Linux.
 
 ## 1. Requirements
 
@@ -55,7 +55,7 @@ Unsigned builds work for testing. Users will see warnings:
 - **Mac:** "TalkPeak can't be opened because Apple cannot check it". They can right-click the app, choose Open, then click Open again.
 - **Windows:** SmartScreen says "Windows protected your PC". They can click More info, then Run anyway.
 
-To ship to real customers, sign the app (step 5).
+To ship to real customers, sign the app (step 4).
 
 ## 4. Code signing (needed for a real launch)
 
@@ -87,24 +87,14 @@ npm run dist:win
 
 EV certificates and Azure Trusted Signing remove the SmartScreen warning straight away. OV certificates build reputation over time.
 
-## 5. Build everything with GitHub Actions
+## 5. Publish a release
 
-`.github/workflows/release.yml` builds on macOS, Windows and Linux runners (plus the Android APK) and attaches everything to a GitHub Release.
+1. Bump `"version"` in `desktop/package.json` and build the installer (step 3).
+2. On GitHub, open **Releases → Draft a new release** and create a tag with the same version, for example `v1.0.1`.
+3. Upload from `desktop/dist`: the installers, their `.blockmap` files and `latest.yml` (`latest-mac.yml` and `latest-linux.yml` on those platforms). Don't upload the `*-unpacked` folders or `builder-debug.yml`.
+4. Publish it as a full release, not a pre-release, so installed apps can update to it.
 
-1. Push this repository to GitHub.
-2. Add your repo to `desktop/package.json` so electron-builder knows where to publish:
-   ```json
-   "repository": "github:YOUR-USER/talkpeak"
-   ```
-3. Optional, for signed builds: add these in GitHub → Settings → Secrets and variables → Actions:
-   - Mac: `MAC_CERT_P12_BASE64` (your exported .p12, base64-encoded), `MAC_CERT_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`
-   - Windows: `WIN_CERT_PFX_BASE64`, `WIN_CERT_PASSWORD`
-4. Bump `"version"` in `desktop/package.json`, then release:
-   ```bash
-   git tag v1.0.0
-   git push origin v1.0.0
-   ```
-5. When the workflow finishes, the installers are on the Releases page. The website's download buttons point at them automatically.
+The website's download buttons link to fixed file names such as `TalkPeak-Setup-x64.exe`, so keep those names.
 
 ## 6. Icons
 
@@ -125,3 +115,4 @@ This writes `desktop/build/icon.png` (1024 px, which electron-builder converts t
 | Text is copied but not typed | Accessibility permission is missing (Mac), or the target app runs as Administrator (Windows). |
 | `npm install` fails on `uiohook-napi` | Use Node 22 or newer. On Mac, run `xcode-select --install`. |
 | Right Alt types odd characters on Windows | On some keyboard layouts Right Alt is AltGr. Choose Right Ctrl in Settings. |
+| `npm run dist:win` fails with "Cannot create symbolic link" | Turn on Developer Mode (Settings → System → For developers) or run the build once from an Administrator terminal. |

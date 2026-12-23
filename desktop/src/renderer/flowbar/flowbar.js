@@ -109,13 +109,11 @@ function cleanup(r) {
   r.audioCtx?.close().catch(() => {});
 }
 
-async function startRecording({ deviceId, sounds, mode, source }) {
+async function startRecording({ deviceId, sounds, source }) {
   if (rec) return;
   const r = { stopRequested: false, cancelled: false, chunks: [], peak: 0, sounds };
   rec = r;
-  const label = mode === 'command' ? 'Command' : source === 'toggle' || source === 'click' ? 'Hands-free' : '';
-  modeEl.textContent = label;
-  modeEl.classList.toggle('hidden', !label);
+  modeEl.classList.toggle('hidden', source !== 'toggle' && source !== 'click');
   timerEl.textContent = '0:00';
   restWave();
   setView('recording');
@@ -240,7 +238,7 @@ function showResult({ text, words, pasted, showCard }) {
   result.text = text;
   cardText.textContent = text;
   cardText.scrollTop = 0;
-  cardTitle.textContent = pasted ? 'Hands-free · typed for you' : 'Hands-free · on your clipboard';
+  cardTitle.textContent = pasted ? 'Typed for you' : 'No text box · copied for you';
   card.classList.toggle('warn', !pasted);
   cardMeta.textContent = `${words} ${words === 1 ? 'word' : 'words'}`;
   cardCopy.classList.remove('copied');
@@ -256,20 +254,23 @@ function showResult({ text, words, pasted, showCard }) {
   reportHitAreas();
 }
 
-// pointerdown, click is flaky in a window that never has focus
-cardCopy.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
+// Windows throws away the mouse-down on a window that can't take focus, so no
+// pointerdown or click ever arrives here. Act on the release instead.
+function onRelease(el, fn) {
+  el.addEventListener('pointerup', (e) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    fn(e);
+  });
+}
+
+onRelease(cardCopy, () => {
   window.flowbar.copy(result.text);
   cardCopy.classList.add('copied');
   cardCopyLabel.textContent = 'Copied';
   result.remaining = Math.max(result.remaining, 1500);
 });
-document.getElementById('card-close').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  hideCard();
-});
+onRelease(document.getElementById('card-close'), () => hideCard());
 
 window.flowbar.onStart((opts) => {
   hideCard(false);
@@ -287,7 +288,7 @@ window.flowbar.onState((s) => {
     hintEl.textContent = s.hint || 'TalkPeak';
     setView('idle');
   } else if (s.state === 'processing') {
-    workingEl.textContent = s.mode === 'command' ? 'Rewriting…' : 'Writing…';
+    workingEl.textContent = 'Writing…';
     setView('processing');
   } else if (s.state === 'message') {
     messageEl.textContent = s.message || '';
@@ -306,8 +307,8 @@ window.flowbar.onAppearance((a) => {
 
 card.addEventListener('mouseenter', () => { result.hovered = true; });
 card.addEventListener('mouseleave', () => { result.hovered = false; });
-document.getElementById('cancel').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); window.flowbar.cancel(); });
-document.getElementById('stop').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); window.flowbar.click(); });
-pill.addEventListener('click', () => {
-  if (pill.classList.contains('idle')) window.flowbar.click();
+onRelease(document.getElementById('cancel'), () => window.flowbar.cancel());
+// anywhere else on the pill: start when idle, finish while recording
+onRelease(pill, () => {
+  if (pill.classList.contains('idle') || pill.classList.contains('recording')) window.flowbar.click();
 });

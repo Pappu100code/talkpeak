@@ -12,7 +12,6 @@ const ACTION_LABELS = {
   hold: 'Push to talk',
   toggle: 'Hands-free mode',
   enter: 'Press Enter',
-  command: 'Command mode',
   pasteLast: 'Paste last transcript',
   copyLast: 'Copy last transcript',
 };

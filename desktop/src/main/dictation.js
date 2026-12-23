@@ -16,7 +16,7 @@ class DictationController {
     this.lastText = '';
   }
 
-  start(mode = 'dictate', source = 'hold') {
+  start(source = 'hold') {
     const { deps } = this;
     if (this.state !== 'idle') return false;
     if (!deps.isSignedIn()) {
@@ -25,23 +25,14 @@ class DictationController {
       return false;
     }
     const settings = deps.getSettings();
-    const session = {
+    this.session = {
       id: ++this.seq,
-      mode,
       source,
       cancelled: false,
       context: deps.getFrontApp().catch(() => ({ appName: '', title: '' })),
-      selection: Promise.resolve(''),
     };
-    if (mode === 'command') {
-      session.selection = deps.hotkeys
-        .waitForModifiersReleased()
-        .then(() => deps.typer.copySelection())
-        .catch(() => '');
-    }
-    this.session = session;
     this.state = 'recording';
-    deps.flowbar.startRecording({ deviceId: settings.micDeviceId, sounds: settings.sounds, mode, source });
+    deps.flowbar.startRecording({ deviceId: settings.micDeviceId, sounds: settings.sounds, source });
     clearTimeout(this.maxTimer);
     this.maxTimer = setTimeout(() => this.stop(), MAX_RECORDING_MS);
     return true;
@@ -55,9 +46,9 @@ class DictationController {
     return true;
   }
 
-  toggle(mode = 'dictate') {
+  toggle() {
     if (this.state === 'recording') return this.stop();
-    if (this.state === 'idle') return this.start(mode, 'toggle');
+    if (this.state === 'idle') return this.start('toggle');
     return false;
   }
 
@@ -102,12 +93,12 @@ class DictationController {
       return;
     }
 
-    deps.flowbar.processing(session.mode);
+    deps.flowbar.processing();
     try {
       const settings = deps.getSettings();
       const context = await session.context;
       const category = categorize(context);
-      const payload = {
+      const result = await deps.api.dictate({
         audio: Buffer.from(buffer).toString('base64'),
         mimeType,
         durationMs: Math.round(durationMs),
@@ -117,14 +108,7 @@ class DictationController {
         language: settings.language || 'auto',
         outputLanguage: settings.outputLanguage || 'same',
         customInstructions: settings.customInstructions || '',
-      };
-      let result;
-      if (session.mode === 'command') {
-        payload.selectedText = await session.selection;
-        result = await deps.api.command(payload);
-      } else {
-        result = await deps.api.dictate(payload);
-      }
+      });
       if (session.cancelled) return;
       if (result.usage) deps.onUsage(result.usage);
       const text = result.text || '';
@@ -134,20 +118,24 @@ class DictationController {
       }
 
       await deps.hotkeys.waitForModifiersReleased();
-      let pasted = true;
-      try {
-        await deps.typer.pasteText(text);
-      } catch (err) {
-        pasted = false;
+      const canType = deps.canType ? await deps.canType().catch(() => null) : null;
+      let pasted = false;
+      if (canType === false) {
         deps.copyToClipboard(text);
-        console.warn('[dictation] paste failed:', err.message);
+      } else {
+        try {
+          await deps.typer.pasteText(text);
+          pasted = true;
+        } catch (err) {
+          deps.copyToClipboard(text);
+          console.warn('[dictation] paste failed:', err.message);
+        }
       }
       this.lastText = text;
       if (settings.saveHistory) {
         deps.history.add({
           text,
-          raw: result.raw || result.instruction || '',
-          mode: session.mode,
+          raw: result.raw || '',
           appName: context.appName || '',
           category,
           words: result.words || 0,
@@ -155,7 +143,7 @@ class DictationController {
         });
         deps.onHistoryChanged();
       }
-      deps.flowbar.result({ text, words: result.words || 0, pasted, mode: session.mode, source: session.source });
+      deps.flowbar.result({ text, words: result.words || 0, pasted, source: session.source });
     } catch (err) {
       if (session.cancelled) return;
       if (err.code === 'no_api_key' || err.code === 'bad_api_key') {

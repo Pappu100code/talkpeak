@@ -9,6 +9,11 @@
 <body>
   <header class="titlebar" id="titlebar">
     <div class="tb-brand"><img src="logo.svg" alt=""><span>TalkPeak</span></div>
+    <button class="tb-update hidden" id="tb-update" type="button">
+      <i class="tb-update-fill" id="tb-update-fill" aria-hidden="true"></i>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10M7 10l5 5 5-5M5 20h14"/></svg>
+      <span id="tb-update-label">Install update</span>
+    </button>
     <div class="tb-status" id="tb-status" data-status="ready" title="TalkPeak status">
       <span class="tb-dot" aria-hidden="true"></span>
       <span class="tb-label" id="tb-label">Ready</span>
@@ -96,7 +101,7 @@
           <div class="howto">
             <div><span class="keycap" id="home-holdkey">Right Ctrl</span><span>Hold to talk</span></div>
             <div><span class="keycap" id="home-toggle">Ctrl + Shift + Space</span><span>Hands-free on / off</span></div>
-            <div><span class="keycap" id="home-command">Alt + Shift + Space</span><span>Edit selected text</span></div>
+            <div><span class="keycap" id="home-paste">Alt + Shift + Z</span><span>Paste last dictation</span></div>
             <div><span class="keycap">Esc</span><span>Cancel</span></div>
           </div>
           <div class="stats">
@@ -118,30 +123,88 @@
         </section>
 
         <section id="view-insights" class="view hidden">
-          <header class="view-head">
-            <h1>Insights</h1>
-            <p class="muted">How you've been using your voice.</p>
+          <header class="view-head ins-head">
+            <div>
+              <h1>Insights</h1>
+              <p class="muted">How you've been using your voice.</p>
+            </div>
+            <div class="segmented" id="ins-range-pick" role="group" aria-label="Time range">
+              <button type="button" data-value="7">7 days</button>
+              <button type="button" data-value="30">30 days</button>
+              <button type="button" data-value="all">All time</button>
+            </div>
           </header>
-          <div class="stats ins-stats">
-            <div class="card"><div class="label">Words dictated</div><div class="big" id="ins-words">0</div><div class="muted small" id="ins-words-sub">all time</div></div>
-            <div class="card"><div class="label">Speaking speed</div><div class="big" id="ins-wpm">–</div><div class="muted small">words per minute</div></div>
-            <div class="card"><div class="label">Streak</div><div class="big" id="ins-streak">0</div><div class="muted small" id="ins-streak-sub">days in a row</div></div>
-            <div class="card"><div class="label">Time saved</div><div class="big" id="ins-saved">0 min</div><div class="muted small">vs. typing at 40 wpm</div></div>
+
+          <div class="ins-kpis">
+            <div class="card kpi">
+              <div class="kpi-top"><span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span><span class="label">Words</span><span class="kpi-delta" id="kpi-words-delta"></span></div>
+              <div class="big" id="kpi-words">0</div>
+              <div class="kpi-sub" id="kpi-words-sub"></div>
+            </div>
+            <div class="card kpi">
+              <div class="kpi-top"><span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></span><span class="label">Speaking speed</span><span class="kpi-delta" id="kpi-speed-delta"></span></div>
+              <div class="big" id="kpi-speed">–</div>
+              <div class="kpi-sub" id="kpi-speed-sub"></div>
+            </div>
+            <div class="card kpi">
+              <div class="kpi-top"><span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 01-10 0c0-2.5 1.5-4 2.5-5 .5 2 1.5 3 2.5 3 0-3-1-5.5 0-8z"/></svg></span><span class="label">Streak</span></div>
+              <div class="big" id="kpi-streak">0</div>
+              <div class="kpi-sub" id="kpi-streak-sub"></div>
+            </div>
+            <div class="card kpi">
+              <div class="kpi-top"><span class="kpi-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg></span><span class="label">Time saved</span><span class="kpi-delta" id="kpi-saved-delta"></span></div>
+              <div class="big" id="kpi-saved">0 min</div>
+              <div class="kpi-sub" id="kpi-saved-sub"></div>
+            </div>
           </div>
+
           <div class="card">
-            <div class="row between"><h2>Last 14 days</h2><span class="muted small" id="ins-range"></span></div>
-            <div class="ins-chart" id="ins-chart"></div>
+            <div class="ins-card-head">
+              <div><h2>Activity</h2><p class="muted small" id="ins-activity-sub"></p></div>
+              <span class="ins-key"><i></i>Average</span>
+            </div>
+            <div class="ins-chart-wrap" id="ins-chart-wrap">
+              <div class="ins-axis" id="ins-axis"></div>
+              <div class="ins-plot" id="ins-plot">
+                <div class="ins-lines" aria-hidden="true"><i></i><i></i><i></i></div>
+                <div class="ins-avg hidden" id="ins-avg"><span id="ins-avg-label"></span></div>
+                <div class="ins-bars" id="ins-chart"></div>
+                <div class="ins-tip hidden" id="ins-tip" role="tooltip"></div>
+              </div>
+              <span></span>
+              <div class="ins-xlabels" id="ins-xlabels"></div>
+            </div>
           </div>
+
           <div class="ins-grid">
             <div class="card">
               <h2>Top apps</h2>
-              <ul class="ins-bars" id="ins-apps"></ul>
-              <p class="muted small hidden" id="ins-apps-empty">Apps you dictate into show up here.</p>
+              <ul class="ins-apps" id="ins-apps"></ul>
+              <p class="muted small hidden" id="ins-apps-empty">The apps you dictate into show up here.</p>
             </div>
             <div class="card">
               <h2>Where you write</h2>
-              <ul class="ins-bars" id="ins-cats"></ul>
+              <div class="ins-donut-wrap" id="ins-donut-wrap">
+                <div class="ins-donut-box">
+                  <svg class="ins-donut" id="ins-donut" viewBox="0 0 120 120" aria-hidden="true"></svg>
+                  <div class="ins-donut-center"><strong id="ins-donut-total">0</strong><span>words</span></div>
+                </div>
+                <ul class="ins-legend" id="ins-cats"></ul>
+              </div>
               <p class="muted small hidden" id="ins-cats-empty">Email, chat, docs and code show up here.</p>
+            </div>
+          </div>
+
+          <div class="ins-grid">
+            <div class="card">
+              <h2>When you dictate</h2>
+              <p class="muted small" id="ins-heat-sub"></p>
+              <div class="ins-heat" id="ins-heat"></div>
+              <div class="ins-heat-hours" id="ins-heat-hours"></div>
+            </div>
+            <div class="card">
+              <h2>Records</h2>
+              <dl class="ins-records" id="ins-records"></dl>
             </div>
           </div>
           <p class="muted small ins-note" id="ins-note"></p>
@@ -153,7 +216,7 @@
             <p class="muted">Names, brands and jargon TalkPeak should always spell your way.</p>
           </header>
           <form class="row" id="dict-form">
-            <input id="dict-input" type="text" maxlength="100" placeholder="e.g. Anjali, Kubernetes, TalkPeak" aria-label="New word">
+            <input id="dict-input" type="text" maxlength="100" placeholder="e.g. Pappu, Laasya, Mahitha, TalkPeak" aria-label="New word">
             <button class="btn primary" type="submit">Add</button>
           </form>
           <div id="dict-error" class="alert err hidden" role="alert"></div>
@@ -250,12 +313,6 @@
               <textarea id="set-custom" rows="3" maxlength="1000" placeholder="e.g. Use British spelling. Never use exclamation marks. Write numbers as digits."></textarea>
               <div class="row end"><span class="muted small" id="custom-saved"></span><button class="btn ghost" id="set-custom-save" type="button">Save</button></div>
             </div>
-            <div class="card">
-              <div class="setting">
-                <div><h3>Remove API key</h3><p>Deletes the key from this computer. Dictation stops until you add one.</p></div>
-                <button class="btn ghost danger-text" id="prov-remove" type="button">Remove key</button>
-              </div>
-            </div>
           </div>
 
           <div class="tab-panel hidden" data-tab-panel="shortcuts">
@@ -283,14 +340,6 @@
               </div>
               <div class="setting shortcut" data-binding="enter">
                 <div><h3>Press Enter</h3><p>Sends Enter from a mouse button or another key, so you can send messages faster.</p></div>
-                <div class="binding">
-                  <span class="keycap big" data-binding-label>—</span>
-                  <button class="btn ghost" type="button" data-binding-change>Change</button>
-                  <button class="btn ghost icon-only" type="button" data-binding-clear title="Turn off" aria-label="Turn off"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-                </div>
-              </div>
-              <div class="setting shortcut" data-binding="command">
-                <div><h3>Command mode</h3><p>Select text and say how to change it. With nothing selected, it writes new text.</p></div>
                 <div class="binding">
                   <span class="keycap big" data-binding-label>—</span>
                   <button class="btn ghost" type="button" data-binding-change>Change</button>
@@ -390,9 +439,9 @@
                 </select>
               </div>
               <div class="setting">
-                <div><h3>Text card</h3><p>Shows the full text with a Copy button after you dictate hands-free.</p></div>
+                <div><h3>Text card</h3><p>Shows your text with a Copy button when there was no text box to type it into.</p></div>
                 <select id="set-resultcard">
-                  <option value="handsfree">Only for hands-free</option>
+                  <option value="auto">When there's no text box</option>
                   <option value="always">After every dictation</option>
                   <option value="never">Never</option>
                 </select>
@@ -414,6 +463,24 @@
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <div class="update-overlay hidden" id="update-overlay" role="dialog" aria-modal="true" aria-labelledby="uo-title" aria-describedby="uo-sub">
+    <div class="uo-box">
+      <div class="uo-ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="uo-track" cx="60" cy="60" r="52"/>
+          <circle class="uo-spinner" cx="60" cy="60" r="52"/>
+          <circle class="uo-progress" id="uo-progress" cx="60" cy="60" r="52"/>
+        </svg>
+        <img src="logo.svg" alt="">
+      </div>
+      <h2 id="uo-title">Updating TalkPeak</h2>
+      <p class="muted" id="uo-sub"></p>
+      <div class="uo-bar"><i id="uo-bar"></i></div>
+      <div class="uo-pct" id="uo-pct">0%</div>
+      <button class="btn ghost hidden" id="uo-close" type="button">Close</button>
     </div>
   </div>
 

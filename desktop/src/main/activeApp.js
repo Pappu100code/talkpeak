@@ -2,16 +2,19 @@
 
 const { execFile, spawn } = require('node:child_process');
 
+const NO_APP = { appName: '', title: '' };
+
 function macFrontApp() {
   return new Promise((resolve) => {
     execFile('/bin/sh', ['-c', 'lsappinfo info -only name "$(lsappinfo front)"'], { timeout: 800 }, (err, stdout) => {
-      if (err) return resolve({ appName: '', title: '' });
+      if (err) return resolve(NO_APP);
       const match = /"(?:LSDisplayName|name)"\s*=\s*"([^"]*)"/i.exec(String(stdout));
       resolve({ appName: match ? match[1] : '', title: '' });
     });
   });
 }
 
+// "focus" answers 1 (a text box has focus), 0 (something that can't take text) or ? (can't tell)
 const WIN_SCRIPT = `
 $ErrorActionPreference = 'SilentlyContinue'
 Add-Type @"
@@ -24,9 +27,13 @@ public static class TPWin {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
 }
 "@
-while ($true) {
-  $line = [Console]::In.ReadLine()
-  if ($line -eq $null) { break }
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+
+$notText = @('Button', 'CheckBox', 'RadioButton', 'List', 'ListItem', 'Tree', 'TreeItem', 'Menu', 'MenuItem', 'MenuBar',
+  'Tab', 'TabItem', 'Image', 'ToolBar', 'Hyperlink', 'Table', 'DataItem', 'Header', 'HeaderItem', 'Slider', 'ScrollBar')
+
+function Get-FrontApp {
   $h = [TPWin]::GetForegroundWindow()
   $sb = New-Object System.Text.StringBuilder 512
   [void][TPWin]::GetWindowText($h, $sb, 512)
@@ -35,13 +42,39 @@ while ($true) {
   $name = ''
   try { $name = (Get-Process -Id $procId).ProcessName } catch {}
   $title = $sb.ToString() -replace '[\\r\\n\\t]', ' '
-  [Console]::Out.WriteLine("$line\`t$name\`t$title")
+  return "$name\`t$title"
+}
+
+function Get-TextFocus {
+  try {
+    $el = [System.Windows.Automation.AutomationElement]::FocusedElement
+    if ($el -eq $null) { return '?' }
+    $value = $null
+    if ($el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$value)) {
+      if ($value.Current.IsReadOnly) { return '0' }
+      return '1'
+    }
+    $type = $el.Current.ControlType.ProgrammaticName -replace '^ControlType\\.', ''
+    if ($type -eq 'Edit') { return '1' }
+    if ($notText -contains $type) { return '0' }
+    return '?'
+  } catch {
+    return '?'
+  }
+}
+
+while ($true) {
+  $line = [Console]::In.ReadLine()
+  if ($line -eq $null) { break }
+  $parts = $line.Split(' ')
+  if ($parts.Length -gt 1 -and $parts[1] -eq 'focus') { $answer = Get-TextFocus } else { $answer = Get-FrontApp }
+  [Console]::Out.WriteLine("$($parts[0])\`t$answer")
   [Console]::Out.Flush()
 }
 `;
 
 // one PowerShell kept alive, starting a new one per query takes about a second
-class WindowsFrontApp {
+class WindowsHelper {
   constructor() {
     this.proc = null;
     this.pending = new Map();
@@ -63,37 +96,49 @@ class WindowsFrontApp {
       while ((idx = this.buffer.indexOf('\n')) >= 0) {
         const line = this.buffer.slice(0, idx).replace(/\r$/, '');
         this.buffer = this.buffer.slice(idx + 1);
-        const [id, appName = '', title = ''] = line.split('\t');
-        const resolve = this.pending.get(id);
-        if (resolve) {
+        const [id, ...fields] = line.split('\t');
+        const request = this.pending.get(id);
+        if (request) {
           this.pending.delete(id);
-          resolve({ appName, title });
+          request.resolve(fields);
         }
       }
     });
     this.proc.on('exit', () => {
-      for (const resolve of this.pending.values()) resolve({ appName: '', title: '' });
+      for (const request of this.pending.values()) request.resolve([]);
       this.pending.clear();
       this.proc = null;
     });
   }
 
-  query(timeoutMs = 1500) {
+  ask(kind, timeoutMs) {
     return new Promise((resolve) => {
       try {
         this.ensure();
       } catch {
-        resolve({ appName: '', title: '' });
+        resolve([]);
         return;
       }
       const id = String(++this.seq);
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        resolve({ appName: '', title: '' });
+        resolve([]);
       }, timeoutMs);
-      this.pending.set(id, (value) => { clearTimeout(timer); resolve(value); });
-      this.proc.stdin.write(`${id}\n`);
+      this.pending.set(id, { resolve: (fields) => { clearTimeout(timer); resolve(fields); } });
+      this.proc.stdin.write(`${id} ${kind}\n`);
     });
+  }
+
+  async frontApp(timeoutMs = 1500) {
+    const [appName = '', title = ''] = await this.ask('app', timeoutMs);
+    return { appName, title };
+  }
+
+  async textFocus(timeoutMs = 600) {
+    const [answer] = await this.ask('focus', timeoutMs);
+    if (answer === '1') return true;
+    if (answer === '0') return false;
+    return null;
   }
 
   dispose() {
@@ -105,7 +150,7 @@ class WindowsFrontApp {
 function linuxFrontApp() {
   return new Promise((resolve) => {
     execFile('xdotool', ['getactivewindow', 'getwindowclassname', 'getactivewindow', 'getwindowname'], { timeout: 800 }, (err, stdout) => {
-      if (err) return resolve({ appName: '', title: '' });
+      if (err) return resolve(NO_APP);
       const [appName = '', title = ''] = String(stdout).split('\n');
       resolve({ appName: appName.trim(), title: title.trim() });
     });
@@ -113,26 +158,27 @@ function linuxFrontApp() {
 }
 
 let windows;
+const helper = () => (windows ??= new WindowsHelper());
 
 function getFrontApp() {
   if (process.platform === 'darwin') return macFrontApp();
-  if (process.platform === 'win32') {
-    windows ??= new WindowsFrontApp();
-    return windows.query();
-  }
+  if (process.platform === 'win32') return helper().frontApp();
   if (process.platform === 'linux') return linuxFrontApp();
-  return Promise.resolve({ appName: '', title: '' });
+  return Promise.resolve(NO_APP);
+}
+
+// true: a text box has focus, false: definitely not, null: unknown (we type anyway)
+function hasTextFocus() {
+  if (process.platform === 'win32') return helper().textFocus();
+  return Promise.resolve(null);
 }
 
 function warmUp() {
-  if (process.platform === 'win32') {
-    windows ??= new WindowsFrontApp();
-    windows.query(5000);
-  }
+  if (process.platform === 'win32') helper().frontApp(5000);
 }
 
 function dispose() {
   windows?.dispose();
 }
 
-module.exports = { getFrontApp, warmUp, dispose };
+module.exports = { getFrontApp, hasTextFocus, warmUp, dispose };
