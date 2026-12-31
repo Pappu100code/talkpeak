@@ -6,7 +6,7 @@ const REPO = 'Pappu100code/talkpeak';
   const FILES = {
     mac: 'TalkPeak-mac-arm64.dmg',
     windows: 'TalkPeak-Setup-x64.exe',
-    linux: 'TalkPeak-linux-x64.AppImage',
+    linux: 'TalkPeak-linux-x86_64.AppImage',
     android: 'TalkPeak-android.apk',
   };
   const releasesPage = `https://github.com/${REPO}/releases/latest`;

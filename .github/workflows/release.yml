@@ -1,5 +1,6 @@
 # Builds every installer and attaches it to a GitHub Release.
-# Trigger: bump the versions, then  git tag v1.0.0 && git push origin v1.0.0
+# Trigger: bump the versions and write desktop/build/release-notes.md (it becomes the release description),
+# then  git tag v1.0.0 && git push origin v1.0.0
 name: Release
 on:
   push:
@@ -75,3 +76,17 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: TalkPeak-android.apk
+
+  # electron-builder makes the release without a description, so add it once the builds are done
+  notes:
+    needs: desktop
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        run: echo "tag=v$(node -p "require('./desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          body_path: desktop/build/release-notes.md

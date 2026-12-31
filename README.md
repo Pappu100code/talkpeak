@@ -114,7 +114,7 @@ Pick by speed, not by vendor. Each TalkPeak model maps to a speech model and a w
 |---|---|
 | **Windows 10 and 11** | [`TalkPeak-Setup-x64.exe`](../../releases/latest/download/TalkPeak-Setup-x64.exe) |
 | **macOS** (Apple Silicon and Intel) | Build from source for now, see [docs/BUILD-DESKTOP.md](docs/BUILD-DESKTOP.md) |
-| **Linux** (X11) | Build from source for now, see [docs/BUILD-DESKTOP.md](docs/BUILD-DESKTOP.md) |
+| **Linux** (X11) | [`TalkPeak-linux-x86_64.AppImage`](../../releases/latest/download/TalkPeak-linux-x86_64.AppImage) or [`TalkPeak-linux-amd64.deb`](../../releases/latest/download/TalkPeak-linux-amd64.deb) |
 | **Android 8+** | Build from source for now, see [docs/MOBILE.md](docs/MOBILE.md) |
 | **iPhone** (iOS 15+) | TestFlight, see [docs/MOBILE.md](docs/MOBILE.md) |
 
