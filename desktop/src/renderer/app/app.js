@@ -1,6 +1,6 @@
 'use strict';
 
-/* global tp, ProviderEditor, ColorPicker */
+/* global tp, ProviderEditor, ColorPicker, Transcriber */
 const $ = (id) => document.getElementById(id);
 
 const LANGUAGES = [
@@ -153,7 +153,9 @@ function go(view) {
   document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
   document.querySelectorAll('.view').forEach((v) => v.classList.toggle('hidden', v.id !== `view-${view}`));
   $('content').scrollTop = 0;
-  const loaders = { home: loadHome, insights: loadInsights, dictionary: loadDictionary, snippets: loadSnippets, style: renderStyle, settings: loadSettings };
+  const loaders = {
+    home: loadHome, insights: loadInsights, transcribe: () => Transcriber.open(), dictionary: loadDictionary, snippets: loadSnippets, style: renderStyle, settings: loadSettings,
+  };
   loaders[view]?.();
 }
 
@@ -331,6 +333,13 @@ function renderHistory() {
       state.history = state.history.filter((h) => h.id !== item.id);
       renderHistory();
     };
+    const text = el('div', { class: 'text', text: item.text });
+    // holds the spelling fix or the rewrite buttons for this item
+    const extra = el('div', { class: 'item-extra' });
+    text.addEventListener('mouseup', () => {
+      const picked = selectedWord(text);
+      if (picked) openFixWord(item, picked, extra);
+    });
     list.append(el('li', {},
       el('div', { class: 'meta' },
         el('span', { text: fmtTime(item.createdAt) }),
@@ -338,18 +347,137 @@ function renderHistory() {
         el('span', { text: `${item.words} words` }),
         el('span', { class: 'actions' },
           el('button', { class: 'btn ghost tiny', type: 'button', text: 'Copy', onclick: copy }),
+          el('button', { class: 'btn ghost tiny', type: 'button', text: 'Rewrite', onclick: () => openRewrite(item, extra) }),
           item.raw ? el('button', { class: 'btn ghost tiny', type: 'button', text: 'Original', onclick: () => raw.classList.toggle('hidden') }) : null,
           el('button', { class: 'btn ghost tiny', type: 'button', text: 'Delete', onclick: remove }),
         ),
       ),
-      el('div', { class: 'text', text: item.text }),
+      text,
+      extra,
       raw,
     ));
   }
+  $('history-tip').classList.toggle('hidden', state.history.length === 0);
   $('history-empty').classList.toggle('hidden', items.length > 0);
   $('history-clear').disabled = state.history.length === 0;
   $('history-export').disabled = state.history.length === 0;
 }
+function replaceInHistory(updated) {
+  if (updated) state.history = state.history.map((h) => (h.id === updated.id ? updated : h));
+}
+
+let historyNoteTimer = 0;
+function historyNote(message) {
+  const tip = $('history-tip');
+  tip.dataset.text ??= tip.textContent;
+  tip.textContent = message;
+  tip.classList.add('ok');
+  clearTimeout(historyNoteTimer);
+  historyNoteTimer = setTimeout(() => {
+    tip.textContent = tip.dataset.text;
+    tip.classList.remove('ok');
+  }, 4000);
+}
+
+// the word or short phrase selected inside one history item, without the punctuation around it
+function selectedWord(container) {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !container.contains(sel.anchorNode) || !container.contains(sel.focusNode)) return '';
+  const picked = sel.toString().trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  if (!picked || picked.length > 40 || picked.split(/\s+/).length > 4) return '';
+  return picked;
+}
+
+function openFixWord(item, wrong, box) {
+  const input = el('input', { type: 'text', maxlength: '100', 'aria-label': 'Correct spelling' });
+  input.value = wrong;
+  const error = el('span', { class: 'fix-error' });
+  const close = () => { box.textContent = ''; };
+  const save = async (e) => {
+    e.preventDefault();
+    const right = input.value.trim();
+    if (!right) return;
+    try {
+      await tp.invoke('dictionary:add', right);
+      if (right !== wrong) replaceInHistory(await tp.invoke('history:fixWord', { id: item.id, from: wrong, to: right }));
+      renderHistory();
+      historyNote(`Saved. TalkPeak will spell it "${right}" from now on.`);
+    } catch (err) {
+      error.textContent = err.message;
+    }
+  };
+  const form = el('form', { class: 'fix-word', onsubmit: save },
+    el('span', { class: 'from', text: wrong }),
+    el('span', { class: 'arrow', text: '→' }),
+    input,
+    el('button', { class: 'btn primary tiny', type: 'submit', text: 'Save spelling' }),
+    el('button', { class: 'btn ghost tiny', type: 'button', text: 'Cancel', onclick: close }),
+    error,
+  );
+  form.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  box.textContent = '';
+  box.append(form);
+  input.focus();
+  input.select();
+}
+
+const REWRITE_ACTIONS = [['shorter', 'Shorter'], ['formal', 'More formal'], ['friendly', 'Friendlier'], ['grammar', 'Fix grammar']];
+
+function openRewrite(item, box) {
+  if (box.querySelector('.rewrite-bar')) {
+    box.textContent = '';
+    return;
+  }
+  const out = el('div', { class: 'rewrite-out hidden' });
+  const lang = el('select', { 'aria-label': 'Translate into' });
+  for (const [code, name] of Object.entries(state.info.languages)) lang.append(el('option', { value: code, text: name }));
+  lang.value = state.settings.outputLanguage in state.info.languages ? state.settings.outputLanguage : 'en';
+  const buttons = [];
+  const rewrite = async (action, button) => {
+    const label = button.textContent;
+    buttons.forEach((b) => { b.disabled = true; });
+    button.textContent = 'Rewriting…';
+    try {
+      const res = await tp.invoke('engine:rewrite', { text: item.text, action, language: lang.value });
+      showRewrite(item, res.text, out);
+    } catch (err) {
+      out.textContent = '';
+      out.append(el('div', { class: 'alert err', text: err.message }));
+      out.classList.remove('hidden');
+    } finally {
+      button.textContent = label;
+      buttons.forEach((b) => { b.disabled = false; });
+    }
+  };
+  for (const [action, label] of [...REWRITE_ACTIONS, ['translate', 'Translate']]) {
+    const b = el('button', { class: 'btn ghost tiny', type: 'button', text: label });
+    b.addEventListener('click', () => rewrite(action, b));
+    buttons.push(b);
+  }
+  const translate = buttons.pop();
+  box.textContent = '';
+  box.append(el('div', { class: 'rewrite-bar' }, ...buttons, el('span', { class: 'rewrite-gap' }), lang, translate), out);
+  buttons.push(translate);
+}
+
+function showRewrite(item, text, out) {
+  const copy = el('button', { class: 'btn ghost tiny', type: 'button', text: 'Copy' });
+  copy.addEventListener('click', async () => {
+    await tp.invoke('clipboard:write', text);
+    copy.textContent = 'Copied';
+    setTimeout(() => { copy.textContent = 'Copy'; }, 1200);
+  });
+  const keep = el('button', { class: 'btn primary tiny', type: 'button', text: 'Replace in history' });
+  keep.addEventListener('click', async () => {
+    replaceInHistory(await tp.invoke('history:update', { id: item.id, text }));
+    renderHistory();
+    historyNote('Replaced with the new version.');
+  });
+  out.textContent = '';
+  out.append(el('div', { class: 'text', text }), el('div', { class: 'row' }, copy, keep));
+  out.classList.remove('hidden');
+}
+
 $('history-search').addEventListener('input', renderHistory);
 $('history-export').addEventListener('click', async (e) => {
   const n = await tp.invoke('history:export');
@@ -859,7 +987,52 @@ function renderStyle() {
     });
     grid.append(el('div', { class: 'card' }, el('label', { for: `style-${category}`, text: label }), select));
   }
+  renderRules();
 }
+
+function renderRules() {
+  const rules = state.settings.appRules || [];
+  const list = $('rule-list');
+  list.textContent = '';
+  rules.forEach((r, i) => {
+    const remove = async () => {
+      const sure = await confirmDialog({
+        title: 'Delete this rule?',
+        message: `TalkPeak will stop following "${r.rule}" in ${r.app}.`,
+        confirmLabel: 'Delete',
+        danger: true,
+      });
+      if (!sure) return;
+      await saveSetting({ appRules: rules.filter((_, j) => j !== i) });
+      renderRules();
+    };
+    list.append(el('li', {},
+      el('div', {}, el('div', { class: 'trigger', text: r.app }), el('div', { class: 'expansion', text: r.rule })),
+      el('div', { class: 'row' }, el('button', { class: 'btn ghost tiny', type: 'button', text: 'Delete', onclick: remove })),
+    ));
+  });
+  $('rule-empty').classList.toggle('hidden', rules.length > 0);
+}
+
+$('rule-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const app = $('rule-app').value.trim();
+  const rule = $('rule-text').value.trim();
+  const rules = state.settings.appRules || [];
+  showError('rule-error', null);
+  if (app.length < 2 || !rule) {
+    showError('rule-error', new Error('Type the app or website and the rule.'));
+    return;
+  }
+  if (rules.length >= 30) {
+    showError('rule-error', new Error('You can add up to 30 app rules.'));
+    return;
+  }
+  await saveSetting({ appRules: [...rules, { app, rule }] });
+  $('rule-app').value = '';
+  $('rule-text').value = '';
+  renderRules();
+});
 
 function showSettingsTab(name) {
   state.settingsTab = name;
@@ -894,6 +1067,8 @@ async function loadSettings() {
   for (const [code, name] of LANGUAGES) lang.append(el('option', { value: code, text: name }));
   lang.value = s.language || 'auto';
   $('set-sounds').checked = s.sounds;
+  $('set-soundpack').value = s.soundPack || 'soft';
+  $('set-quietvoice').checked = Boolean(s.quietVoice);
   $('set-login').checked = s.launchAtLogin;
   $('set-history').checked = s.saveHistory;
   $('set-autoupdate').checked = s.autoUpdate !== false;
@@ -965,6 +1140,37 @@ $('set-name-save').addEventListener('click', async (e) => {
 $('set-mic').addEventListener('change', (e) => saveSetting({ micDeviceId: e.target.value }));
 $('set-language').addEventListener('change', (e) => saveSetting({ language: e.target.value }));
 $('set-sounds').addEventListener('change', (e) => saveSetting({ sounds: e.target.checked }));
+$('set-soundpack').addEventListener('change', (e) => saveSetting({ soundPack: e.target.value }));
+$('set-quietvoice').addEventListener('change', (e) => saveSetting({ quietVoice: e.target.checked }));
+$('backup-export').addEventListener('click', async (e) => {
+  const button = e.currentTarget;
+  try {
+    if (!(await tp.invoke('backup:export')).saved) return;
+    button.textContent = 'Saved';
+    setTimeout(() => { button.textContent = 'Export'; }, 1500);
+  } catch (err) {
+    $('backup-note').textContent = err.message;
+  }
+});
+$('backup-import').addEventListener('click', async () => {
+  const sure = await confirmDialog({
+    title: 'Import a backup?',
+    message: 'Your settings and shortcuts are replaced with the ones in the file, and its Dictionary words and Snippets are added to yours.',
+    confirmLabel: 'Choose file',
+  });
+  if (!sure) return;
+  try {
+    const res = await tp.invoke('backup:import');
+    if (!res.imported) return;
+    state.settings = await tp.invoke('settings:get');
+    await refreshInfo();
+    applyAccent();
+    await loadSettings();
+    $('backup-note').textContent = `Imported ${res.settings} settings, ${res.words} words and ${res.snippets} snippets.`;
+  } catch (err) {
+    $('backup-note').textContent = err.message;
+  }
+});
 $('set-login').addEventListener('change', (e) => saveSetting({ launchAtLogin: e.target.checked }));
 $('set-history').addEventListener('change', (e) => saveSetting({ saveHistory: e.target.checked }));
 $('set-autoupdate').addEventListener('change', (e) => saveSetting({ autoUpdate: e.target.checked }));

@@ -21,6 +21,19 @@ function categorize({ appName = '', title = '' } = {}) {
   return 'other';
 }
 
+// the user's own rules for one app; "Gmail" also matches a Gmail tab in any browser
+function appRulesFor(rules, { appName = '', title = '' } = {}) {
+  const app = String(appName).toLowerCase().replace(/\.exe$/, '');
+  const t = String(title).toLowerCase();
+  return (Array.isArray(rules) ? rules : [])
+    .filter((r) => {
+      const name = String(r?.app || '').toLowerCase().trim();
+      return name.length >= 2 && r.rule && (app.includes(name) || t.includes(name));
+    })
+    .map((r) => `- ${String(r.rule).trim()}`)
+    .join('\n');
+}
+
 const CATEGORY_LABELS = {
   email: 'Email',
   chat: 'Work and personal chat',
@@ -30,4 +43,4 @@ const CATEGORY_LABELS = {
   other: 'Everything else',
 };
 
-module.exports = { categorize, CATEGORY_LABELS };
+module.exports = { categorize, appRulesFor, CATEGORY_LABELS };

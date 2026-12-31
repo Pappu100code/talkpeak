@@ -17,10 +17,15 @@
     <div class="card-text" id="card-text"></div>
     <div class="card-foot">
       <span class="card-meta" id="card-meta"></span>
-      <button id="card-copy" class="copy-btn" type="button">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 017.5 4H15"/></svg>
-        <span id="card-copy-label">Copy</span>
-      </button>
+      <div class="card-actions">
+        <button class="chip-btn" type="button" data-rewrite="shorter" title="Make it shorter">Shorter</button>
+        <button class="chip-btn" type="button" data-rewrite="formal" title="Make it more formal">Formal</button>
+        <button class="chip-btn" type="button" data-rewrite="grammar" title="Fix grammar and spelling">Fix</button>
+        <button id="card-copy" class="copy-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 017.5 4H15"/></svg>
+          <span id="card-copy-label">Copy</span>
+        </button>
+      </div>
     </div>
     <div class="card-progress"><i id="card-progress"></i></div>
   </div>

@@ -73,6 +73,17 @@ class History {
     return item;
   }
 
+  update(id, patch) {
+    let updated = null;
+    const items = this.list().map((i) => {
+      if (i.id !== id) return i;
+      updated = { ...i, ...patch };
+      return updated;
+    });
+    if (updated) this.store.replace({ items });
+    return updated;
+  }
+
   remove(id) {
     this.store.replace({ items: this.list().filter((i) => i.id !== id) });
   }

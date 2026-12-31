@@ -14,6 +14,7 @@ const { JsonStore, History } = require('./store');
 const { LocalBackend } = require('./engine/localBackend');
 const { createProvider, resolveProvider, PRESETS, MODELS } = require('./engine/provider');
 const { LANGUAGE_NAMES } = require('./engine/prompts');
+const { countWords } = require('./engine/text');
 const activeApp = require('./activeApp');
 const typer = require('./typer');
 
@@ -43,7 +44,10 @@ const DEFAULT_SETTINGS = {
   language: 'auto',
   outputLanguage: 'same',
   customInstructions: '',
+  appRules: [],
   sounds: true,
+  soundPack: 'soft',
+  quietVoice: false,
   showFlowBar: true,
   launchAtLogin: false,
   saveHistory: true,
@@ -57,6 +61,9 @@ const keyStore = new JsonStore(path.join(userData, 'apikey.json'), {});
 const libraryStore = new JsonStore(path.join(userData, 'library.json'), LocalBackend.LIBRARY_DEFAULTS);
 const statsStore = new JsonStore(path.join(userData, 'stats.json'), LocalBackend.STATS_DEFAULTS);
 const history = new History(path.join(userData, 'history.json'));
+// the Transcribe page's saved items; recordings are kept as .webm files next to it
+const transcriptStore = new JsonStore(path.join(userData, 'transcripts.json'), { items: [] });
+const RECORDINGS_DIR = path.join(userData, 'recordings');
 const settings = () => settingsStore.get();
 
 function readSecret(store) {
@@ -293,11 +300,14 @@ function sendAppearance() {
     style: BAR_STYLES.includes(a.barStyle) ? a.barStyle : 'default',
     position: a.barPosition,
     scale: barScale(),
+    soundPack: SOUND_PACKS.includes(settings().soundPack) ? settings().soundPack : 'soft',
   });
   nativeTheme.themeSource = ['light', 'dark'].includes(a.theme) ? a.theme : 'system';
 }
 
 let flashTimer = null;
+// the text on the Flow Bar's card, which its rewrite buttons work on
+let cardText = '';
 const flowbar = {
   send(channel, payload) {
     if (flowWindow && !flowWindow.isDestroyed()) flowWindow.webContents.send(channel, payload);
@@ -334,6 +344,7 @@ const flowbar = {
     this.show();
     const pref = settings().appearance.resultCard;
     const showCard = preview || pref === 'always' || (pref !== 'never' && !pasted);
+    if (showCard) cardText = text;
     this.send('flowbar:state', { state: 'result', text, words, pasted, showCard });
     setStatus('ready');
   },
@@ -540,6 +551,9 @@ function permissionStatus() {
   };
 }
 
+const SOUND_PACKS = ['soft', 'chime', 'pop', 'click'];
+const MAX_APP_RULES = 30;
+const REWRITES = ['shorter', 'formal', 'friendly', 'grammar', 'translate'];
 const isUrl = (v) => typeof v === 'string' && (v === '' || /^https?:\/\/\S+$/.test(v));
 const shortString = (v) => typeof v === 'string' && v.length <= 120;
 const SETTINGS_SCHEMA = {
@@ -566,7 +580,12 @@ const SETTINGS_SCHEMA = {
   language: (v) => typeof v === 'string' && /^(auto|[a-z]{2,3})$/.test(v),
   outputLanguage: (v) => v === 'same' || v in LANGUAGE_NAMES,
   customInstructions: (v) => typeof v === 'string' && v.length <= 1000,
+  appRules: (v) => Array.isArray(v) && v.length <= MAX_APP_RULES && v.every((r) => r && typeof r === 'object'
+    && typeof r.app === 'string' && r.app.trim().length >= 2 && r.app.length <= 40
+    && typeof r.rule === 'string' && r.rule.trim().length > 0 && r.rule.length <= 300),
   sounds: 'boolean',
+  soundPack: (v) => SOUND_PACKS.includes(v),
+  quietVoice: 'boolean',
   showFlowBar: 'boolean',
   launchAtLogin: 'boolean',
   saveHistory: 'boolean',
@@ -613,6 +632,96 @@ function saveBinding(target, codes) {
   flowbar.idle();
   refreshTray();
   return { bindings: next, labels: bindingLabels(), errors };
+}
+
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// whole words only, so fixing "Sai" leaves "Saint" alone
+function replaceWord(text, from, to) {
+  const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(from)}(?![\\p{L}\\p{N}])`, 'gu');
+  return text.replace(re, (_m, before) => `${before}${to}`);
+}
+
+function replaceHistoryText(id, text) {
+  const old = history.list().find((h) => h.id === id);
+  if (!old) throw new Error('That dictation is no longer in your history.');
+  const updated = history.update(id, { text, words: countWords(text) });
+  if (controller && controller.lastText === old.text) controller.lastText = text;
+  refreshTray();
+  return updated;
+}
+
+const MAX_TRANSCRIPTS = 200;
+const transcripts = () => transcriptStore.get().items;
+const recordingPath = (item) => path.join(RECORDINGS_DIR, `${item.id}.webm`);
+
+function dropRecording(item) {
+  if (item?.hasAudio) fs.rm(recordingPath(item), { force: true }, () => {});
+}
+
+function updateTranscript(id, patch) {
+  let updated = null;
+  const items = transcripts().map((t) => {
+    if (t.id !== id) return t;
+    updated = { ...t, ...patch };
+    return updated;
+  });
+  if (!updated) throw new Error('That recording is no longer saved.');
+  transcriptStore.replace({ items });
+  return updated;
+}
+
+// a backup holds settings, shortcuts, the dictionary and snippets, never the API key or history;
+// the provider stays as it is, because the key on this computer belongs to it
+const BACKUP_SKIP = new Set(['onboarded', 'micDeviceId', 'provider']);
+
+function backupData() {
+  const s = settings();
+  const lib = libraryStore.get();
+  return {
+    app: 'TalkPeak',
+    kind: 'backup',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    settings: Object.fromEntries(Object.keys(SETTINGS_SCHEMA).filter((k) => !BACKUP_SKIP.has(k) && s[k] !== undefined).map((k) => [k, s[k]])),
+    bindings: bindings(),
+    dictionary: lib.words.map((w) => w.word),
+    snippets: lib.snippets.map(({ trigger, expansion }) => ({ trigger, expansion })),
+  };
+}
+
+async function restoreBackup(data) {
+  if (!data || data.app !== 'TalkPeak' || data.kind !== 'backup') throw new Error("That file isn't a TalkPeak backup.");
+  const clean = validatePatch(Object.fromEntries(Object.entries(data.settings || {}).filter(([k]) => !BACKUP_SKIP.has(k))));
+  if (Object.keys(clean).length) settingsStore.set(clean);
+  if ('launchAtLogin' in clean && !fromStore) app.setLoginItemSettings({ openAtLogin: clean.launchAtLogin, openAsHidden: true, args: ['--hidden'] });
+  let words = 0;
+  for (const word of Array.isArray(data.dictionary) ? data.dictionary.slice(0, 1000) : []) {
+    try {
+      await engine.addWord(String(word));
+      words += 1;
+    } catch {}
+  }
+  let snippets = 0;
+  for (const s of Array.isArray(data.snippets) ? data.snippets.slice(0, 200) : []) {
+    try {
+      await engine.saveSnippet(String(s?.trigger || ''), String(s?.expansion || ''));
+      snippets += 1;
+    } catch {}
+  }
+  if (data.bindings && typeof data.bindings === 'object') {
+    const next = { ...bindings() };
+    for (const name of ACTION_NAMES) {
+      const codes = data.bindings[name];
+      if (Array.isArray(codes) && codes.every(Number.isInteger) && (codes.length === 0 || !keymap.validate(codes))) next[name] = codes;
+    }
+    settingsStore.set({ bindings: next });
+    hotkeys.apply(next);
+  }
+  sendAppearance();
+  flowbar.idle();
+  refreshTray();
+  return { settings: Object.keys(clean).length, words, snippets };
 }
 
 function registerIpc() {
@@ -667,6 +776,107 @@ function registerIpc() {
   });
   // self-hosted servers get the placeholder "none"; that isn't worth showing
   handle('engine:getKey', () => (apiKey && apiKey !== 'none' ? apiKey : ''));
+  handle('engine:rewrite', ({ text, action, language } = {}) => {
+    if (!REWRITES.includes(action)) throw new Error('Unknown rewrite.');
+    if (action === 'translate' && !(language in LANGUAGE_NAMES)) throw new Error('Pick a language to translate into.');
+    return engine.rewrite({ text: String(text || ''), action, language });
+  });
+
+  handle('transcribe:part', ({ buffer, mimeType, name } = {}) => {
+    const audio = Buffer.from(buffer || []);
+    if (!audio.length) throw new Error('The recording is empty.');
+    if (audio.length > 25 * 1024 * 1024) throw new Error('This part is too big to send.');
+    const filename = String(name || 'recording.webm').replace(/[^\w.\- ]+/g, '_').slice(-80);
+    return engine.transcribePart({ audio, mimeType: String(mimeType || 'audio/webm'), filename, language: settings().language || 'auto' });
+  });
+  handle('transcribe:summarize', ({ text } = {}) => engine.summarize(String(text || '').slice(0, 400000)));
+  handle('transcribe:save', async ({ name, text } = {}) => {
+    const base = String(name || '').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'Transcript';
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      defaultPath: `${base}.txt`,
+      filters: [{ name: 'Text', extensions: ['txt'] }],
+    });
+    if (canceled || !filePath) return { saved: false };
+    fs.writeFileSync(filePath, String(text || ''), 'utf8');
+    return { saved: true };
+  });
+
+  handle('transcripts:list', () => transcripts());
+  // recordings are written to disk straight away, so nothing is lost if transcribing fails later
+  handle('transcripts:create', ({ name, source, seconds, audio } = {}) => {
+    const item = {
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`,
+      name: String(name || '').trim().slice(0, 120) || 'Recording',
+      source: source === 'upload' ? 'upload' : 'record',
+      createdAt: new Date().toISOString(),
+      seconds: Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds) : 0,
+      status: 'transcribing',
+      text: '',
+      notes: '',
+      words: 0,
+      error: '',
+      hasAudio: false,
+    };
+    if (audio) {
+      const bytes = Buffer.from(audio);
+      if (bytes.length > 300 * 1024 * 1024) throw new Error('This recording is too big to keep.');
+      fs.mkdirSync(RECORDINGS_DIR, { recursive: true });
+      fs.writeFileSync(recordingPath(item), bytes);
+      item.hasAudio = true;
+    }
+    const items = [item, ...transcripts()];
+    items.slice(MAX_TRANSCRIPTS).forEach(dropRecording);
+    transcriptStore.replace({ items: items.slice(0, MAX_TRANSCRIPTS) });
+    return item;
+  });
+  handle('transcripts:update', ({ id, patch } = {}) => {
+    const p = patch || {};
+    const clean = {};
+    if (['transcribing', 'done', 'failed'].includes(p.status)) clean.status = p.status;
+    if (typeof p.text === 'string') {
+      clean.text = p.text.slice(0, 2000000);
+      clean.words = countWords(clean.text);
+    }
+    if (typeof p.notes === 'string') clean.notes = p.notes.slice(0, 20000);
+    if (typeof p.error === 'string') clean.error = p.error.slice(0, 300);
+    if (typeof p.name === 'string' && p.name.trim()) clean.name = p.name.trim().slice(0, 120);
+    if (Number.isFinite(p.seconds) && p.seconds > 0) clean.seconds = Math.round(p.seconds);
+    return updateTranscript(String(id), clean);
+  });
+  handle('transcripts:remove', (id) => {
+    dropRecording(transcripts().find((t) => t.id === String(id)));
+    transcriptStore.replace({ items: transcripts().filter((t) => t.id !== String(id)) });
+  });
+  handle('transcripts:audio', (id) => {
+    const item = transcripts().find((t) => t.id === String(id));
+    if (!item?.hasAudio || !fs.existsSync(recordingPath(item))) throw new Error("The recording for this one wasn't kept.");
+    return fs.readFileSync(recordingPath(item));
+  });
+
+  handle('backup:export', async () => {
+    const { canceled, filePath } = await dialog.showSaveDialog(mainWindow, {
+      defaultPath: `TalkPeak backup ${new Date().toISOString().slice(0, 10)}.json`,
+      filters: [{ name: 'TalkPeak backup', extensions: ['json'] }],
+    });
+    if (canceled || !filePath) return { saved: false };
+    fs.writeFileSync(filePath, JSON.stringify(backupData(), null, 2), 'utf8');
+    return { saved: true };
+  });
+  handle('backup:import', async () => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(mainWindow, {
+      properties: ['openFile'],
+      filters: [{ name: 'TalkPeak backup', extensions: ['json'] }],
+    });
+    if (canceled || !filePaths?.length) return { imported: false };
+    if (fs.statSync(filePaths[0]).size > 5 * 1024 * 1024) throw new Error("That file is too big to be a TalkPeak backup.");
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(filePaths[0], 'utf8'));
+    } catch {
+      throw new Error("That file isn't a TalkPeak backup.");
+    }
+    return { imported: true, ...(await restoreBackup(data)) };
+  });
   handle('engine:clearKey', () => {
     apiKey = null;
     writeSecret(keyStore, null);
@@ -697,6 +907,7 @@ function registerIpc() {
       if (keys.some((k) => k.startsWith('bar') || k === 'accent' || k === 'customAccent')) previewFlowBar(true);
     }
     if ('showFlowBar' in clean) flowbar.idle();
+    if ('soundPack' in clean) flowbar.send('flowbar:sound', { pack: clean.soundPack });
     if (clean.autoUpdate) checkForUpdates();
     refreshTray();
     return { settings: next, errors: [] };
@@ -737,6 +948,18 @@ function registerIpc() {
   handle('flowbar:preview', () => previewFlowBar());
 
   handle('history:list', () => history.list());
+  handle('history:update', ({ id, text } = {}) => {
+    const clean = String(text || '').trim().slice(0, 20000);
+    if (!clean) throw new Error('The text is empty.');
+    return replaceHistoryText(String(id), clean);
+  });
+  handle('history:fixWord', ({ id, from, to } = {}) => {
+    const wrong = String(from || '').trim();
+    const right = String(to || '').trim().slice(0, 100);
+    const item = history.list().find((h) => h.id === String(id));
+    if (!item || !wrong || !right) throw new Error('Nothing to fix.');
+    return replaceHistoryText(item.id, replaceWord(item.text, wrong, right));
+  });
   handle('history:remove', (id) => history.remove(String(id)));
   handle('history:clear', () => history.clear());
   handle('history:export', () => {
@@ -786,6 +1009,18 @@ function registerIpc() {
   });
   ipcMain.on('flowbar:resultDone', (event) => {
     if (fromFlowbar(event)) flowbar.idle();
+  });
+  // the card's rewrite buttons; the new text replaces the card and goes to the clipboard
+  ipcMain.on('flowbar:rewrite', async (event, action) => {
+    if (!fromFlowbar(event) || !['shorter', 'formal', 'grammar'].includes(action) || !cardText) return;
+    try {
+      const out = await engine.rewrite({ text: cardText, action });
+      cardText = out.text;
+      clipboard.writeText(out.text);
+      flowbar.send('flowbar:rewritten', out);
+    } catch (err) {
+      flowbar.send('flowbar:rewritten', { error: err.message || 'Could not rewrite that.' });
+    }
   });
   ipcMain.on('flowbar:hitAreas', (event, rects) => {
     if (!fromFlowbar(event) || !Array.isArray(rects)) return;
@@ -918,6 +1153,12 @@ function startupFailed(err) {
 
 app.whenReady().then(() => {
   apiKey = readSecret(keyStore);
+  // a transcription that was running when TalkPeak closed can't finish now; a kept recording can be tried again
+  if (transcripts().some((t) => t.status === 'transcribing')) {
+    transcriptStore.replace({
+      items: transcripts().map((t) => (t.status === 'transcribing' ? { ...t, status: 'failed', error: 'TalkPeak closed before this finished.' } : t)),
+    });
+  }
   if (process.platform === 'win32') app.setAppUserModelId('app.talkpeak.desktop');
 
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {

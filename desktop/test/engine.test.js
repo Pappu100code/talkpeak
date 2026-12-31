@@ -164,6 +164,35 @@ test('prompt supports translation and custom instructions', () => {
   assert.doesNotMatch(plain.content, /preferences/);
 });
 
+test('app rules go into the prompt as their own preferences block', () => {
+  const [sys] = buildCleanupMessages({ transcript: 'hi', appInstructions: '- No full stop at the end' });
+  assert.match(sys.content, /rules for the app they are typing in/);
+  assert.match(sys.content, /<preferences>- No full stop at the end<\/preferences>/);
+});
+
+test('rewrite and summary use the writing model; long transcripts are summarized in parts', async () => {
+  const { backend, fake } = makeBackend({ cleaned: 'Short version.' });
+  const res = await backend.rewrite({ text: 'This is a much longer version of the same text.', action: 'shorter' });
+  assert.equal(res.text, 'Short version.');
+  assert.equal(res.words, 2);
+  assert.match(JSON.parse(fake.calls.at(-1).init.body).messages[0].content, /shorter/);
+  await assert.rejects(() => backend.rewrite({ text: '  ', action: 'shorter' }), /no text/);
+
+  const notes = await backend.summarize('word '.repeat(7000));
+  assert.equal(notes.text, 'Short version.');
+  assert.equal(fake.calls.filter((c) => c.url.endsWith('/chat/completions')).length, 1 + 3 + 1, 'three parts, then their notes together');
+});
+
+test('recording parts keep their file name and get the dictionary as a hint', async () => {
+  const { backend, fake } = makeBackend({ transcript: 'Notes from the call.' });
+  await backend.addWord('Laasya');
+  const res = await backend.transcribePart({ audio: Buffer.from('x'), mimeType: 'audio/mpeg', filename: 'call.mp3', language: 'auto' });
+  assert.equal(res.text, 'Notes from the call.');
+  const stt = fake.calls.find((c) => c.url.endsWith('/audio/transcriptions'));
+  assert.equal(stt.init.body.get('file').name, 'call.mp3');
+  assert.equal(stt.init.body.get('prompt'), 'Laasya');
+});
+
 test('text helpers', () => {
   assert.equal(countWords('one, two three'), 3);
   assert.equal(applySnippets('email me at my email.', [{ trigger: 'my email', expansion: 'a@b.co' }]), 'email me at a@b.co');

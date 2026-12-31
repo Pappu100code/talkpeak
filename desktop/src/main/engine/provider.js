@@ -65,22 +65,24 @@ async function callApi(url, apiKey, init, timeoutMs, fetchImpl, onRateLimit) {
 
 function createProvider({ getConfig, getApiKey, fetchImpl = globalThis.fetch, timeoutMs = 30000, onRateLimit }) {
   return {
-    async transcribe({ audio, mimeType, language, prompt }) {
+    // filename and timeoutMs are for whole recordings, which are bigger and slower than a dictation
+    async transcribe({ audio, mimeType, language, prompt, filename, timeoutMs: callTimeoutMs }) {
       const { baseUrl, sttModel } = resolveProvider(getConfig());
       const type = mimeType.split(';')[0];
-      const ext = type.includes('ogg') ? 'ogg' : type.includes('wav') ? 'wav' : type.includes('mp4') || type.includes('m4a') ? 'm4a' : 'webm';
+      const ext = type.includes('ogg') ? 'ogg' : type.includes('wav') ? 'wav' : type.includes('mpeg') || type.includes('mp3') ? 'mp3'
+        : type.includes('flac') ? 'flac' : type.includes('mp4') || type.includes('m4a') ? 'm4a' : 'webm';
       const form = new FormData();
-      form.append('file', new Blob([audio], { type }), `speech.${ext}`);
+      form.append('file', new Blob([audio], { type }), filename || `speech.${ext}`);
       form.append('model', sttModel);
       form.append('response_format', 'json');
       form.append('temperature', '0');
       if (language && language !== 'auto') form.append('language', language);
       if (prompt) form.append('prompt', prompt.slice(0, 800));
-      const data = await callApi(`${baseUrl}/audio/transcriptions`, getApiKey(), { method: 'POST', body: form }, timeoutMs, fetchImpl, onRateLimit);
+      const data = await callApi(`${baseUrl}/audio/transcriptions`, getApiKey(), { method: 'POST', body: form }, callTimeoutMs || timeoutMs, fetchImpl, onRateLimit);
       return String(data.text || '').trim();
     },
 
-    async complete(messages, { maxTokens = 2048 } = {}) {
+    async complete(messages, { maxTokens = 2048, timeoutMs: callTimeoutMs } = {}) {
       const { baseUrl, llmModel, effort } = resolveProvider(getConfig());
       if (!llmModel) throw new ProviderError('Pick a writing model in Settings.', 'bad_model');
       const body = { model: llmModel, messages, temperature: 0, max_tokens: maxTokens };
@@ -89,7 +91,7 @@ function createProvider({ getConfig, getApiKey, fetchImpl = globalThis.fetch, ti
         `${baseUrl}/chat/completions`,
         getApiKey(),
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
-        timeoutMs,
+        callTimeoutMs || timeoutMs,
         fetchImpl,
         onRateLimit,
       );

@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
 const { HoldDetector } = require('../src/main/holdDetector');
-const { categorize } = require('../src/main/categories');
+const { categorize, appRulesFor } = require('../src/main/categories');
 const { JsonStore, History } = require('../src/main/store');
 const { DictationController } = require('../src/main/dictation');
 
@@ -105,6 +105,23 @@ test('JsonStore merges defaults and persists; History caps and removes', () => {
   assert.ok(!h.list().some((i) => i.id === first.id));
   h.clear();
   assert.equal(h.list().length, 0);
+});
+
+test('app rules match the app name or a browser tab title', () => {
+  const rules = [{ app: 'WhatsApp', rule: 'No full stop at the end' }, { app: 'Gmail', rule: 'Sign off with Thanks' }, { app: 'x', rule: 'too short to match' }];
+  assert.equal(appRulesFor(rules, { appName: 'WhatsApp.exe' }), '- No full stop at the end');
+  assert.equal(appRulesFor(rules, { appName: 'chrome', title: 'Inbox - Gmail - Google Chrome' }), '- Sign off with Thanks');
+  assert.equal(appRulesFor(rules, { appName: 'Slack' }), '');
+  assert.equal(appRulesFor(undefined, { appName: 'Slack' }), '');
+});
+
+test('History updates one item in place', () => {
+  const h = new History(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tp-')), 'h.json'));
+  const item = h.add({ text: 'helo world', words: 2 });
+  assert.equal(h.update(item.id, { text: 'hello world' }).text, 'hello world');
+  assert.equal(h.list()[0].text, 'hello world');
+  assert.equal(h.list()[0].words, 2);
+  assert.equal(h.update('missing', { text: 'x' }), null);
 });
 
 function fakeDeps(overrides = {}) {

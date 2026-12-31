@@ -1,6 +1,6 @@
 'use strict';
 
-const { categorize } = require('./categories');
+const { categorize, appRulesFor } = require('./categories');
 
 const MAX_RECORDING_MS = 6 * 60 * 1000;
 const MIN_RECORDING_MS = 350;
@@ -32,7 +32,13 @@ class DictationController {
       context: deps.getFrontApp().catch(() => ({ appName: '', title: '' })),
     };
     this.state = 'recording';
-    deps.flowbar.startRecording({ deviceId: settings.micDeviceId, sounds: settings.sounds, source });
+    deps.flowbar.startRecording({
+      deviceId: settings.micDeviceId,
+      sounds: settings.sounds,
+      soundPack: settings.soundPack,
+      quietVoice: settings.quietVoice,
+      source,
+    });
     clearTimeout(this.maxTimer);
     this.maxTimer = setTimeout(() => this.stop(), MAX_RECORDING_MS);
     return true;
@@ -108,6 +114,7 @@ class DictationController {
         language: settings.language || 'auto',
         outputLanguage: settings.outputLanguage || 'same',
         customInstructions: settings.customInstructions || '',
+        appInstructions: appRulesFor(settings.appRules, context),
       });
       if (session.cancelled) return;
       if (result.usage) deps.onUsage(result.usage);

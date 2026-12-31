@@ -53,6 +53,11 @@ No account and no TalkPeak server. You paste your own API key ([Groq's is free](
 | **Text card** | If there's no text box to type into, your words go to the clipboard and show up with a Copy button. |
 | **Insights** | Words per day, speaking speed, streak, time saved and the apps you dictate into most. |
 | **Your dictionary and snippets** | Names and jargon spelled your way. Say "my calendar link" and the full URL is typed. |
+| **Fix and rewrite** | Select a misheard word in History to fix it for good. Rewrite any dictation shorter, more formal, friendlier, with fixed grammar, or in another language. |
+| **Rules for each app** | "No full stop at the end" in WhatsApp, "Start with Hi" in Gmail. In code editors, "camel case user name" becomes `userName` and "app dot js" becomes `app.js`. |
+| **Transcribe** | Drop in an audio or video file, or record from your microphone, and get the text, a summary and action items. |
+| **Sounds and quiet voice** | Pick Soft, Chime, Pop or Click for start and stop, and boost the mic when you have to speak softly. |
+| **Back up and restore** | Move your settings, shortcuts, Dictionary and Snippets to another computer with one file. |
 | **Updates itself** | New versions download in the background. One click installs them. |
 | **Private by design** | Your key is encrypted by the OS. History, dictionary and settings never leave your device. |
 
@@ -115,7 +120,7 @@ Pick by speed, not by vendor. Each TalkPeak model maps to a speech model and a w
 | **Windows 10 and 11** | [`TalkPeak-Setup-x64.exe`](../../releases/latest/download/TalkPeak-Setup-x64.exe) |
 | **macOS** (Apple Silicon and Intel) | Build from source for now, see [docs/BUILD-DESKTOP.md](docs/BUILD-DESKTOP.md) |
 | **Linux** (X11) | [`TalkPeak-linux-x86_64.AppImage`](../../releases/latest/download/TalkPeak-linux-x86_64.AppImage) or [`TalkPeak-linux-amd64.deb`](../../releases/latest/download/TalkPeak-linux-amd64.deb) |
-| **Android 8+** | Build from source for now, see [docs/MOBILE.md](docs/MOBILE.md) |
+| **Android 8+** | [`TalkPeak-android.apk`](../../releases/latest/download/TalkPeak-android.apk) |
 | **iPhone** (iOS 15+) | TestFlight, see [docs/MOBILE.md](docs/MOBILE.md) |
 
 Windows shows "Windows protected your PC" because the installer isn't code-signed yet. Click **More info → Run anyway**.

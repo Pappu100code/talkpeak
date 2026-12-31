@@ -26,6 +26,7 @@ const cardMeta = document.getElementById('card-meta');
 const cardCopy = document.getElementById('card-copy');
 const cardCopyLabel = document.getElementById('card-copy-label');
 const cardProgress = document.getElementById('card-progress');
+const rewriteButtons = [...document.querySelectorAll('[data-rewrite]')];
 
 // mirrored bars, newest level in the middle
 const HALF = 9;
@@ -88,24 +89,45 @@ function reportHitAreas() {
 }
 setInterval(reportHitAreas, 150);
 
+// each tone is [wave, start Hz, end Hz, delay s, length s]
+const SOUND_PACKS = {
+  soft: { gain: 0.06, start: [['sine', 560, 840, 0, 0.13]], stop: [['sine', 760, 500, 0, 0.13]], error: [['sine', 320, 230, 0, 0.13]] },
+  chime: {
+    gain: 0.05,
+    start: [['sine', 660, 660, 0, 0.32], ['sine', 990, 990, 0.07, 0.38]],
+    stop: [['sine', 990, 990, 0, 0.32], ['sine', 660, 660, 0.07, 0.38]],
+    error: [['triangle', 330, 330, 0, 0.28], ['triangle', 262, 262, 0.1, 0.32]],
+  },
+  pop: { gain: 0.08, start: [['sine', 1200, 320, 0, 0.07]], stop: [['sine', 900, 240, 0, 0.07]], error: [['sine', 420, 140, 0, 0.12]] },
+  click: {
+    gain: 0.03,
+    start: [['square', 2200, 2200, 0, 0.012]],
+    stop: [['square', 1800, 1800, 0, 0.012], ['square', 1800, 1800, 0.06, 0.012]],
+    error: [['square', 200, 180, 0, 0.12]],
+  },
+};
+let soundPack = 'soft';
 let soundCtx = null;
-function beep(kind) {
+
+function beep(kind, pack = soundPack) {
   try {
     soundCtx ??= new AudioContext();
     const ctx = soundCtx;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const t = ctx.currentTime;
-    const [from, to] = kind === 'start' ? [560, 840] : kind === 'stop' ? [760, 500] : [320, 230];
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(from, t);
-    osc.frequency.exponentialRampToValueAtTime(to, t + 0.08);
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.exponentialRampToValueAtTime(0.06, t + 0.012);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(t);
-    osc.stop(t + 0.14);
+    const set = SOUND_PACKS[pack] || SOUND_PACKS.soft;
+    for (const [type, from, to, delay, length] of set[kind] || []) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const t = ctx.currentTime + delay;
+      osc.type = type;
+      osc.frequency.setValueAtTime(from, t);
+      if (to !== from) osc.frequency.exponentialRampToValueAtTime(to, t + Math.min(0.08, length * 0.7));
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(set.gain, t + Math.min(0.012, length / 3));
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + length);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + length + 0.01);
+    }
   } catch {}
 }
 
@@ -351,9 +373,10 @@ function cleanup(r) {
   r.audioCtx?.close().catch(() => {});
 }
 
-async function startRecording({ deviceId, sounds, source }) {
+async function startRecording({ deviceId, sounds, soundPack: pack, quietVoice, source }) {
   if (rec) return;
   stopDemo();
+  if (pack) soundPack = pack;
   const r = { stopRequested: false, cancelled: false, chunks: [], peak: 0, sounds };
   rec = r;
   modeEl.textContent = 'Hands-free';
@@ -380,7 +403,24 @@ async function startRecording({ deviceId, sounds, source }) {
   r.audioCtx.resume().catch(() => {});
   const analyser = r.audioCtx.createAnalyser();
   analyser.fftSize = 1024;
-  r.audioCtx.createMediaStreamSource(r.stream).connect(analyser);
+  let input = r.audioCtx.createMediaStreamSource(r.stream);
+  let recordStream = r.stream;
+  // quiet voice: lift a soft voice, with a limiter so normal speech doesn't clip
+  if (quietVoice) {
+    const boost = r.audioCtx.createGain();
+    boost.gain.value = 3;
+    const limiter = r.audioCtx.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.knee.value = 6;
+    limiter.ratio.value = 12;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.15;
+    const out = r.audioCtx.createMediaStreamDestination();
+    input = input.connect(boost).connect(limiter);
+    input.connect(out);
+    recordStream = out.stream;
+  }
+  input.connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
   const freq = new Uint8Array(analyser.frequencyBinCount);
   const edges = bandEdges(r.audioCtx.sampleRate, analyser.fftSize);
@@ -397,7 +437,7 @@ async function startRecording({ deviceId, sounds, source }) {
   const draw = createVisuals();
 
   const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm';
-  r.recorder = new MediaRecorder(r.stream, { mimeType, audioBitsPerSecond: 32000 });
+  r.recorder = new MediaRecorder(recordStream, { mimeType, audioBitsPerSecond: 32000 });
   r.recorder.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   r.recorder.onstop = async () => {
     const durationMs = performance.now() - r.startedAt;
@@ -521,6 +561,7 @@ function hideCard(notify = true) {
   cancelAnimationFrame(result.raf);
   result.raf = 0;
   card.classList.add('hidden');
+  card.classList.remove('busy');
   pill.classList.remove('with-card');
   result.hovered = false;
   reportHitAreas();
@@ -547,10 +588,13 @@ function showResult({ text, words, pasted, showCard, preview = false }) {
     return;
   }
   result.text = text;
+  result.preview = preview;
   cardText.textContent = text;
   cardText.scrollTop = 0;
   cardTitle.textContent = preview ? 'Preview' : pasted ? 'Typed for you' : 'No text box · copied for you';
   card.classList.toggle('warn', !pasted);
+  card.classList.toggle('preview', preview);
+  rewriteButtons.forEach((b) => b.classList.remove('working'));
   cardMeta.textContent = `${words} ${words === 1 ? 'word' : 'words'}`;
   cardCopy.classList.remove('copied');
   cardCopyLabel.textContent = 'Copy';
@@ -583,6 +627,31 @@ onRelease(cardCopy, () => {
   result.remaining = Math.max(result.remaining, 1500);
 });
 onRelease(document.getElementById('card-close'), () => hideCard());
+// main rewrites the card's text, copies it and sends it back through onRewritten
+rewriteButtons.forEach((b) => onRelease(b, () => {
+  if (result.preview || card.classList.contains('busy')) return;
+  card.classList.add('busy');
+  b.classList.add('working');
+  cardMeta.textContent = 'Rewriting…';
+  result.remaining = Math.max(result.remaining, 8000);
+  window.flowbar.rewrite(b.dataset.rewrite);
+}));
+window.flowbar.onRewritten((r) => {
+  card.classList.remove('busy');
+  rewriteButtons.forEach((b) => b.classList.remove('working'));
+  if (r.error) {
+    cardMeta.textContent = r.error;
+    return;
+  }
+  result.text = r.text;
+  cardText.textContent = r.text;
+  cardText.scrollTop = 0;
+  cardMeta.textContent = `${r.words} ${r.words === 1 ? 'word' : 'words'} · copied`;
+  cardCopy.classList.add('copied');
+  cardCopyLabel.textContent = 'Copied';
+  result.remaining = Math.max(result.remaining, 6000);
+  reportHitAreas();
+});
 onRelease(document.getElementById('cancel'), () => (demo ? endDemo() : window.flowbar.cancel()));
 // anywhere else on the pill: start when idle, finish while recording
 onRelease(pill, () => {
@@ -631,6 +700,12 @@ window.flowbar.onStart((opts) => {
 window.flowbar.onStop(stopRecording);
 window.flowbar.onCancel(cancelRecording);
 window.flowbar.onDemo(runDemo);
+// picking a sound in Settings plays it here, where the Flow Bar's sounds come from
+window.flowbar.onSound(({ pack }) => {
+  if (pack) soundPack = pack;
+  beep('start');
+  setTimeout(() => beep('stop'), 450);
+});
 window.flowbar.onState((s) => {
   stopDemo();
   if (s.state !== 'result' && s.state !== 'idle') hideCard(false);
@@ -658,6 +733,7 @@ window.flowbar.onAppearance((a) => {
   const custom = applyCustomAccent(a.accent === 'custom' ? a.customAccent : null);
   body.dataset.accent = custom ? 'custom' : a.accent && a.accent !== 'custom' ? a.accent : 'clay';
   body.dataset.style = a.style || 'default';
+  if (a.soundPack) soundPack = a.soundPack;
   body.classList.toggle('vertical', v === 'middle' && (h === 'left' || h === 'right'));
   body.style.setProperty('--scale', String(a.scale || 1));
   setLineBox();

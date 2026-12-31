@@ -1,6 +1,6 @@
 'use strict';
 
-const { buildCleanupMessages, tidyModelOutput } = require('./prompts');
+const { buildCleanupMessages, buildRewriteMessages, buildSummaryMessages, tidyModelOutput } = require('./prompts');
 const { applySnippets, countWords, weekStart } = require('./text');
 
 function dayStart(now = new Date()) {
@@ -152,6 +152,7 @@ class LocalBackend {
             dictionary,
             outputLanguage: payload.outputLanguage,
             customInstructions: payload.customInstructions,
+            appInstructions: payload.appInstructions,
           }),
           { maxTokens: Math.min(4096, 200 + raw.length * 2) },
         ),
@@ -173,6 +174,43 @@ class LocalBackend {
     return { text, raw, words, timings: { sttMs, llmMs }, usage: this.usage() };
   }
 
+  async rewrite({ text, action, language }) {
+    const source = String(text || '').trim().slice(0, 8000);
+    if (!source) throw new LocalError('There is no text to rewrite.', 'empty');
+    const out = tidyModelOutput(await this.provider.complete(
+      buildRewriteMessages({ text: source, action, language }),
+      { maxTokens: Math.min(4096, 200 + source.length * 2) },
+    ));
+    if (!out) throw new LocalError('The rewrite came back empty. Try again.', 'empty');
+    return { text: out, words: countWords(out) };
+  }
+
+  // one piece of a longer recording; the dictionary still helps with names
+  async transcribePart({ audio, mimeType, filename, language }) {
+    const prompt = this.library.get().words.map((w) => w.word).join(', ');
+    const text = await this.provider.transcribe({ audio, mimeType, filename, language, prompt, timeoutMs: 180000 });
+    return { text, words: countWords(text) };
+  }
+
+  // long transcripts are summarized a few thousand words at a time, then the notes are summarized together
+  async summarize(text) {
+    const source = String(text || '').trim();
+    if (!source) throw new LocalError('There is no transcript to summarize.', 'empty');
+    const words = source.split(/\s+/);
+    const size = 3000;
+    let notes = source;
+    if (words.length > size) {
+      const parts = [];
+      for (let i = 0; i < words.length; i += size) {
+        const part = words.slice(i, i + size).join(' ');
+        parts.push(tidyModelOutput(await this.provider.complete(buildSummaryMessages({ text: part, partial: true }), { maxTokens: 1200, timeoutMs: 120000 })));
+      }
+      notes = parts.join('\n\n');
+    }
+    const out = tidyModelOutput(await this.provider.complete(buildSummaryMessages({ text: notes }), { maxTokens: 1500, timeoutMs: 120000 }));
+    if (!out) throw new LocalError('The summary came back empty. Try again.', 'empty');
+    return { text: out };
+  }
 }
 
 LocalBackend.LIBRARY_DEFAULTS = { words: [], snippets: [], nextId: 1 };

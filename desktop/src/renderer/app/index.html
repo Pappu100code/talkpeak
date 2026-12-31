@@ -71,6 +71,7 @@
         <nav id="nav">
           <a href="#" data-view="home" class="active"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z"/></svg>Home</a>
           <a href="#" data-view="insights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-4M12 16V7M17 16v-6"/></svg>Insights</a>
+          <a href="#" data-view="transcribe"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13v3M12 11v7M15 13v3"/></svg>Transcribe</a>
           <a href="#" data-view="dictionary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11"/></svg>Dictionary</a>
           <a href="#" data-view="snippets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg>Snippets</a>
           <a href="#" data-view="style"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 11-11-3-3L5 16zM14 6l3 3"/></svg>Style</a>
@@ -118,6 +119,7 @@
             </div>
           </div>
           <p class="muted small hidden" id="history-off"></p>
+          <p class="muted small history-tip hidden" id="history-tip">Select a word TalkPeak got wrong to fix its spelling. It's added to your Dictionary so it's right next time.</p>
           <ul class="history" id="history"></ul>
           <p class="empty hidden" id="history-empty">Your dictations will show up here.</p>
         </section>
@@ -210,6 +212,75 @@
           <p class="muted small ins-note" id="ins-note"></p>
         </section>
 
+        <section id="view-transcribe" class="view hidden">
+          <header class="view-head">
+            <h1>Transcribe</h1>
+            <p class="muted">Record a meeting or a voice note, or upload a file. Everything is saved below with its text, and you can get a summary and action items.</p>
+          </header>
+
+          <div class="card tx-new">
+            <div class="segmented tx-mode" id="tx-mode" role="tablist" aria-label="Record or upload">
+              <button type="button" role="tab" data-mode="record" class="active" aria-selected="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>Record
+              </button>
+              <button type="button" role="tab" data-mode="upload" aria-selected="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Upload
+              </button>
+            </div>
+
+            <div class="tx-panel" id="tx-panel-record" role="tabpanel">
+              <div class="tx-idle" id="tx-idle">
+                <button class="tx-big-rec" id="tx-record" type="button" aria-label="Start recording"><i></i></button>
+                <div class="tx-idle-text">
+                  <strong>Start a recording</strong>
+                  <span class="muted small" id="tx-idle-mic">It's saved below and turned into text as soon as you stop.</span>
+                </div>
+              </div>
+              <div class="tx-live hidden" id="tx-live">
+                <div class="tx-live-top">
+                  <span class="tx-rec" id="tx-rec" aria-hidden="true"><i></i></span>
+                  <div class="tx-live-info">
+                    <strong id="tx-live-label">Recording</strong>
+                    <span class="muted small" id="tx-mic">From your microphone</span>
+                  </div>
+                  <span class="tx-clock" id="tx-clock" role="timer">0:00</span>
+                </div>
+                <canvas class="tx-wave" id="tx-wave" aria-hidden="true"></canvas>
+                <div class="tx-live-foot">
+                  <span class="muted small" id="tx-hint" aria-live="polite"></span>
+                  <div class="row">
+                    <button class="btn ghost" id="tx-pause" type="button">Pause</button>
+                    <button class="btn ghost" id="tx-discard" type="button">Discard</button>
+                    <button class="btn primary" id="tx-stop" type="button">Stop and save</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tx-panel hidden" id="tx-panel-upload" role="tabpanel">
+              <div class="tx-upload" id="tx-drop">
+                <button class="btn primary" id="tx-upload" type="button">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Upload a file
+                </button>
+                <div class="tx-upload-text">
+                  <strong id="tx-file-name">No file chosen</strong>
+                  <span class="muted small" id="tx-file-info">Or drop an audio or video file here. MP3, M4A, WAV, MP4, WebM, OGG and more.</span>
+                </div>
+              </div>
+              <input type="file" id="tx-file" accept="audio/*,video/*" hidden>
+            </div>
+          </div>
+
+          <div class="alert err hidden" id="tx-error" role="alert"></div>
+
+          <div class="row between tx-list-head">
+            <h2>Saved <span class="muted small" id="tx-count"></span></h2>
+            <input id="tx-search" type="search" placeholder="Search" aria-label="Search saved recordings">
+          </div>
+          <ul class="tx-list" id="tx-list"></ul>
+          <p class="empty hidden" id="tx-empty">Your recordings and uploads show up here, with their text.</p>
+        </section>
+
         <section id="view-dictionary" class="view hidden">
           <header class="view-head">
             <h1>Dictionary</h1>
@@ -252,6 +323,18 @@
             <div><strong>Casual</strong><p>Hey, are you free for lunch tomorrow? Let's do 12 if that works.</p></div>
             <div><strong>Very casual</strong><p>hey are you free for lunch tomorrow? let's do 12 if that works</p></div>
           </div>
+          <div class="card">
+            <h2>Rules for specific apps</h2>
+            <p class="muted small">TalkPeak follows these whenever you dictate into that app or website. In code editors it already turns "camel case user name" into userName and "app dot js" into app.js.</p>
+            <form class="rule-form" id="rule-form">
+              <input id="rule-app" type="text" maxlength="40" placeholder="App or website, like WhatsApp" aria-label="App or website">
+              <input id="rule-text" type="text" maxlength="300" placeholder="Rule, like No full stop at the end" aria-label="Rule">
+              <button class="btn primary" type="submit">Add rule</button>
+            </form>
+            <div id="rule-error" class="alert err hidden" role="alert"></div>
+            <ul class="list rule-list" id="rule-list"></ul>
+            <p class="empty hidden" id="rule-empty">No app rules yet. Try "Gmail" with "Start with Hi and end with Thanks".</p>
+          </div>
         </section>
 
         <section id="view-settings" class="view hidden">
@@ -279,8 +362,20 @@
                 <select id="set-language"></select>
               </div>
               <div class="setting">
-                <div><h3>Sounds</h3><p>A soft tone when dictation starts and stops.</p></div>
-                <label class="switch"><input type="checkbox" id="set-sounds"><span></span></label>
+                <div><h3>Sounds</h3><p>A short sound when dictation starts and stops.</p></div>
+                <div class="row">
+                  <select id="set-soundpack" aria-label="Sound style" class="w-auto">
+                    <option value="soft">Soft</option>
+                    <option value="chime">Chime</option>
+                    <option value="pop">Pop</option>
+                    <option value="click">Click</option>
+                  </select>
+                  <label class="switch"><input type="checkbox" id="set-sounds"><span></span></label>
+                </div>
+              </div>
+              <div class="setting">
+                <div><h3>Quiet voice</h3><p>Boosts your microphone so TalkPeak hears you when you speak softly, like in an office or at night.</p></div>
+                <label class="switch"><input type="checkbox" id="set-quietvoice"><span></span></label>
               </div>
               <div class="setting">
                 <div><h3>Open at login</h3><p>Start TalkPeak in the background when you log in.</p></div>
@@ -293,6 +388,13 @@
               <div class="setting">
                 <div><h3>Automatic updates</h3><p>Download new versions from GitHub in the background.</p></div>
                 <label class="switch"><input type="checkbox" id="set-autoupdate"><span></span></label>
+              </div>
+              <div class="setting">
+                <div><h3>Back up and restore</h3><p id="backup-note">Save your settings, shortcuts, Dictionary and Snippets to a file, or load them on another computer. Your API key and history aren't included.</p></div>
+                <div class="row">
+                  <button class="btn ghost" id="backup-export" type="button">Export</button>
+                  <button class="btn ghost" id="backup-import" type="button">Import</button>
+                </div>
               </div>
             </div>
             <p class="muted tiny" id="app-version"></p>
@@ -437,18 +539,18 @@
               <div class="setting stack">
                 <div><h3>Style</h3><p>How the bar looks while it listens. Pick one to see it on your screen.</p></div>
                 <div class="segmented wide" id="set-barstyle" role="radiogroup" aria-label="Flow Bar style">
-                  <button type="button" data-value="default" title="Bars that follow your voice">Default</button>
-                  <button type="button" data-value="orb" title="A soft ball that grows as you speak">Orb</button>
-                  <button type="button" data-value="wave" title="A smooth flowing line">Wave</button>
-                  <button type="button" data-value="dots" title="Dots that grow as you speak">Dots</button>
-                  <button type="button" data-value="spectrum" title="Your voice split into low and high tones">Spectrum</button>
-                  <button type="button" data-value="ripple" title="Rings that ripple out when you speak">Ripple</button>
-                  <button type="button" data-value="meter" title="A level meter like studio gear">Meter</button>
-                  <button type="button" data-value="pulse" title="A scrolling trace, like a heart monitor">Pulse</button>
-                  <button type="button" data-value="bloom" title="Petals that open with your low and high tones">Bloom</button>
-                  <button type="button" data-value="mic" title="A mic that fills up as you speak">Mic</button>
-                  <button type="button" data-value="blocks" title="Stacked blocks for each tone, like an equaliser">Blocks</button>
-                  <button type="button" data-value="orbit" title="Dots that circle wider as you speak">Orbit</button>
+                  <button type="button" data-value="default" title="Bars that follow your voice"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M4 6v4M8 4v8M12 2v12M16 4v8M20 6v4"/></svg><span>Default</span></button>
+                  <button type="button" data-value="orb" title="A soft ball that grows as you speak"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><circle cx="12" cy="8" r="6.5" opacity=".45"/><circle cx="12" cy="8" r="3.5" fill="currentColor" stroke="none"/></svg><span>Orb</span></button>
+                  <button type="button" data-value="wave" title="A smooth flowing line"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M1 8q3.67-7 7.33 0t7.33 0t7.34 0"/></svg><span>Wave</span></button>
+                  <button type="button" data-value="dots" title="Dots that grow as you speak"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><g fill="currentColor" stroke="none"><circle cx="3.5" cy="8" r="1.2"/><circle cx="8" cy="8" r="2"/><circle cx="12" cy="8" r="2.8"/><circle cx="16" cy="8" r="2"/><circle cx="20.5" cy="8" r="1.2"/></g></svg><span>Dots</span></button>
+                  <button type="button" data-value="spectrum" title="Your voice split into low and high tones"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M4 14v-4M8 14V6M12 14V3M16 14V7M20 14v-5"/></svg><span>Spectrum</span></button>
+                  <button type="button" data-value="ripple" title="Rings that ripple out when you speak"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><circle cx="12" cy="8" r="7" opacity=".35"/><circle cx="12" cy="8" r="4.5" opacity=".7"/><circle cx="12" cy="8" r="2" fill="currentColor" stroke="none"/></svg><span>Ripple</span></button>
+                  <button type="button" data-value="meter" title="A level meter like studio gear"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><g stroke-width="2.6" stroke-linecap="butt"><path d="M3 5v6M7 5v6M11 5v6M15 5v6"/><path d="M19 5v6" opacity=".3"/></g></svg><span>Meter</span></button>
+                  <button type="button" data-value="pulse" title="A scrolling trace, like a heart monitor"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M1 8h6l2-5 3 10 2-5h9"/></svg><span>Pulse</span></button>
+                  <button type="button" data-value="bloom" title="Petals that open with your low and high tones"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><path d="M12 1.5v3M12 11.5v3M5.5 8h3M15.5 8h3M7.4 3.4l2.1 2.1M14.5 10.5l2.1 2.1M7.4 12.6l2.1-2.1M14.5 5.5l2.1-2.1"/><circle cx="12" cy="8" r="1.4" fill="currentColor" stroke="none"/></svg><span>Bloom</span></button>
+                  <button type="button" data-value="mic" title="A mic that fills up as you speak"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><rect x="9.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M6.5 7.5a5.5 5.5 0 0011 0M12 13v1.5"/></svg><span>Mic</span></button>
+                  <button type="button" data-value="blocks" title="Stacked blocks for each tone, like an equaliser"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><path fill="currentColor" stroke="none" d="M3 11h3v3H3zM8 7h3v3H8zM8 11h3v3H8zM13 3h3v3h-3zM13 7h3v3h-3zM13 11h3v3h-3zM18 7h3v3h-3zM18 11h3v3h-3z"/></svg><span>Blocks</span></button>
+                  <button type="button" data-value="orbit" title="Dots that circle wider as you speak"><svg class="style-ico" viewBox="0 0 24 16" aria-hidden="true"><ellipse cx="12" cy="8" rx="9" ry="4.5" opacity=".5"/><circle cx="12" cy="8" r="2" fill="currentColor" stroke="none"/><circle cx="20" cy="6" r="1.5" fill="currentColor" stroke="none"/></svg><span>Orbit</span></button>
                 </div>
               </div>
               <div class="setting">
@@ -533,6 +635,7 @@
   <script src="select.js"></script>
   <script src="provider-editor.js"></script>
   <script src="color-picker.js"></script>
+  <script src="transcribe.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

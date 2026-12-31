@@ -1,20 +1,27 @@
-## What's new
+## What's new in 1.2
 
-### Flow Bar
-- 12 styles to pick from: Default, Orb, Wave, Dots, Spectrum, Ripple, Meter, Pulse, Bloom, Mic, Blocks and Orbit
-- 11 accent colours, or any colour you like with the new colour picker
-- On the left or right edge of the screen the bar stands upright
-- A quick preview plays on your screen when you change the bar's style, colour, position or size
-- The ✕ and ✓ buttons now respond to clicks on Windows
+### Transcribe (new page)
+- Record a meeting or a voice note, or upload an audio or video file (MP3, M4A, WAV, MP4, WebM, OGG and more)
+- While you record: a live waveform, a timer, Pause and Resume, and a warning if TalkPeak can't hear you
+- Every recording and upload is saved automatically in a list, with its text
+- Copy the text, get a summary and action items, save it as a text file, rename it or delete it
+- Recordings are kept on your computer, so if transcribing fails you can try again, even after a restart
+- Long files are sent in parts, with a progress bar, and TalkPeak waits and retries if your API plan's limit is reached
 
-### App
-- Insights is rebuilt: words, speaking speed, streak and time saved, a daily chart, your top apps, when you dictate, and your records
-- Time saved shows hours after 60 minutes
-- Updates in one click: new versions download in the background, then click **Install update** at the top
-- Your API key is remembered after a restart, and you can show, test or delete it in **Settings → AI & models**
-- TalkPeak asks before deleting a dictation or a snippet, on your computer and your phone
-- The text card only shows when there was no text box to type into. You can set it to always or never in **Settings → Appearance**
-- Command mode has been removed
+### Fix and rewrite
+- Fix a misheard word right in History: select it, type the right spelling, and TalkPeak adds it to your Dictionary
+- Rewrite any dictation in History: Shorter, More formal, Friendlier, Fix grammar or Translate
+- The Flow Bar's text card has Shorter, Formal and Fix buttons too
+
+### Smarter dictation
+- Rules for specific apps, like "No full stop at the end" in WhatsApp or "Start with Hi" in Gmail (**Style** page)
+- Code-aware dictation: in code editors, "camel case user name" becomes userName and "app dot js" becomes app.js
+- Quiet voice: boosts your microphone when you have to speak softly
+
+### Make it yours
+- Sound styles for start and stop: Soft, Chime, Pop or Click
+- The Flow Bar style buttons show a small picture of each style
+- Back up and restore your settings, shortcuts, Dictionary and Snippets (**Settings → General**)
 
 ## Which file do I need?
 
@@ -26,7 +33,10 @@
 | Linux, any distro | `TalkPeak-linux-x86_64.AppImage` |
 | Ubuntu or Debian | `TalkPeak-linux-amd64.deb` |
 | Linux on ARM | `TalkPeak-linux-arm64.AppImage` or `TalkPeak-linux-arm64.deb` |
+| Android | `TalkPeak-android.apk` |
 
 The `.yml` and `.blockmap` files are for automatic updates. You don't need to download them.
 
-Windows may say "Windows protected your PC" because TalkPeak isn't code-signed yet. Click **More info**, then **Run anyway**.
+If you already have TalkPeak, it downloads this update by itself. Click **Install update** at the top of the window when it appears.
+
+Windows may say "Windows protected your PC" for the files here because they aren't code-signed. Click **More info**, then **Run anyway**.

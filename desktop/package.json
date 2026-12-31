@@ -1,9 +1,9 @@
 {
   "name": "talkpeak-desktop",
   "productName": "TalkPeak",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "TalkPeak: hold a key, speak, and clean text is typed into any app.",
-  "author": "Pappu",
+  "author": "Spovyn",
   "license": "MIT",
   "private": true,
   "main": "src/main/main.js",
