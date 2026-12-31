@@ -36,7 +36,7 @@ const DEFAULT_SETTINGS = {
   provider: { preset: 'groq', baseUrl: '', model: 'default', sttModel: '', llmModel: '' },
   bindings: null,
   doubleTapHandsFree: true,
-  appearance: { theme: 'system', accent: 'clay', barPosition: 'bottom-center', barSize: 'medium', barMargin: 12, barScreen: 'cursor', resultCard: 'auto' },
+  appearance: { theme: 'system', accent: 'clay', customAccent: '', barStyle: 'default', barPosition: 'bottom-center', barSize: 'medium', barMargin: 12, barScreen: 'cursor', resultCard: 'auto' },
   micDeviceId: 'default',
   language: 'auto',
   outputLanguage: 'same',
@@ -190,9 +190,17 @@ function setStatus(next) {
 
 const BAR_SCALE = { small: 0.85, medium: 1, large: 1.25 };
 const BAR_POSITIONS = ['top-left', 'top-center', 'top-right', 'middle-left', 'middle-right', 'bottom-left', 'bottom-center', 'bottom-right'];
+const BAR_STYLES = ['default', 'orb', 'wave', 'dots', 'spectrum', 'ripple', 'meter', 'pulse', 'bloom', 'mic', 'blocks', 'orbit'];
+const ACCENTS = ['clay', 'amber', 'moss', 'forest', 'teal', 'sky', 'ocean', 'indigo', 'plum', 'rose', 'graphite', 'custom'];
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const barScale = () => BAR_SCALE[settings().appearance.barSize] || 1;
+// on the left or right edge the bar stands upright, with the card beside it
+const barVertical = () => ['middle-left', 'middle-right'].includes(settings().appearance.barPosition);
 // room for the pill and the result card
-const flowSize = () => ({ w: Math.round(440 * barScale()), h: Math.round(260 * barScale()) });
+const flowSize = () => {
+  const s = barScale();
+  return barVertical() ? { w: Math.round(460 * s), h: Math.round(340 * s) } : { w: Math.round(440 * s), h: Math.round(260 * s) };
+};
 
 function createFlowWindow() {
   const { w, h } = flowSize();
@@ -269,12 +277,21 @@ function positionFlowWindow() {
   const [v, hz] = String(a.barPosition || 'bottom-center').split('-');
   const left = hz === 'left' ? x + m : hz === 'right' ? x + width - w - m : x + (width - w) / 2;
   const top = v === 'top' ? y + m : v === 'bottom' ? y + height - h - m : y + (height - h) / 2;
-  flowWindow.setBounds({ x: Math.round(left), y: Math.round(top), width: w, height: h });
+  const next = { x: Math.round(left), y: Math.round(top), width: w, height: h };
+  const now = flowWindow.getBounds();
+  // moving a transparent window flickers on Windows, so skip it when nothing changed
+  if (now.x !== next.x || now.y !== next.y || now.width !== next.width || now.height !== next.height) flowWindow.setBounds(next);
 }
 
 function sendAppearance() {
   const a = settings().appearance;
-  flowbar.send('flowbar:appearance', { accent: a.accent, position: a.barPosition, scale: barScale() });
+  flowbar.send('flowbar:appearance', {
+    accent: ACCENTS.includes(a.accent) ? a.accent : 'clay',
+    customAccent: HEX_COLOR.test(a.customAccent || '') ? a.customAccent : '',
+    style: BAR_STYLES.includes(a.barStyle) ? a.barStyle : 'default',
+    position: a.barPosition,
+    scale: barScale(),
+  });
   nativeTheme.themeSource = ['light', 'dark'].includes(a.theme) ? a.theme : 'system';
 }
 
@@ -346,11 +363,14 @@ function idleHint() {
   return 'Click to dictate';
 }
 
-function previewFlowBar() {
+// short: a quick look at the listening bar; otherwise the whole thing, card included
+function previewFlowBar(short = false) {
   if (!flowWindow || flowWindow.isDestroyed() || (controller && controller.state !== 'idle')) return;
-  const { w, h } = flowSize();
-  flowWindow.setSize(w, h);
-  flowbar.result({ text: 'This is where your text shows up when there is no text box to type into. Click Copy to put it on the clipboard.', words: 21, pasted: false, preview: true });
+  clearTimeout(flashTimer);
+  flowbar.show();
+  flowbar.send('flowbar:demo', short
+    ? { short: true }
+    : { text: 'This is how your words look when there is no text box to type into. Click Copy to put them on the clipboard.' });
 }
 
 function trayIcon() {
@@ -531,7 +551,9 @@ const SETTINGS_SCHEMA = {
     && (v.llmModel === undefined || shortString(v.llmModel)),
   appearance: (v) => v && typeof v === 'object'
     && (v.theme === undefined || ['system', 'light', 'dark'].includes(v.theme))
-    && (v.accent === undefined || ['clay', 'ocean', 'forest', 'plum', 'graphite'].includes(v.accent))
+    && (v.accent === undefined || ACCENTS.includes(v.accent))
+    && (v.customAccent === undefined || HEX_COLOR.test(v.customAccent))
+    && (v.barStyle === undefined || BAR_STYLES.includes(v.barStyle))
     && (v.barPosition === undefined || BAR_POSITIONS.includes(v.barPosition))
     && (v.barSize === undefined || v.barSize in BAR_SCALE)
     && (v.barMargin === undefined || (Number.isFinite(v.barMargin) && v.barMargin >= 0 && v.barMargin <= 200))
@@ -669,7 +691,7 @@ function registerIpc() {
     if ('appearance' in clean) {
       sendAppearance();
       const keys = Object.keys(clean.appearance);
-      if (keys.some((k) => k.startsWith('bar'))) previewFlowBar();
+      if (keys.some((k) => k.startsWith('bar') || k === 'accent' || k === 'customAccent')) previewFlowBar(true);
     }
     if ('showFlowBar' in clean) flowbar.idle();
     if (clean.autoUpdate) checkForUpdates();
@@ -901,6 +923,7 @@ app.whenReady().then(() => {
   session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === 'media' && Boolean(wc?.getURL().startsWith('file://')));
 
   if (!settings().bindings) settingsStore.set({ bindings: keymap.defaults() });
+  if (!BAR_STYLES.includes(settings().appearance.barStyle)) settingsStore.set({ appearance: { barStyle: 'default' } });
   nativeTheme.themeSource = ['light', 'dark'].includes(settings().appearance.theme) ? settings().appearance.theme : 'system';
   nativeTheme.on('updated', () => {
     if (!isMac && mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitleBarOverlay(titleBarColors());

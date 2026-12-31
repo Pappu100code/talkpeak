@@ -396,17 +396,63 @@
                 <div><h3>Accent colour</h3><p>Used for buttons and the Flow Bar.</p></div>
                 <div class="swatches" id="set-accent">
                   <button type="button" data-value="clay" title="Clay" aria-label="Clay"></button>
-                  <button type="button" data-value="ocean" title="Ocean" aria-label="Ocean"></button>
+                  <button type="button" data-value="amber" title="Amber" aria-label="Amber"></button>
+                  <button type="button" data-value="moss" title="Moss" aria-label="Moss"></button>
                   <button type="button" data-value="forest" title="Forest" aria-label="Forest"></button>
+                  <button type="button" data-value="teal" title="Teal" aria-label="Teal"></button>
+                  <button type="button" data-value="sky" title="Sky" aria-label="Sky"></button>
+                  <button type="button" data-value="ocean" title="Ocean" aria-label="Ocean"></button>
+                  <button type="button" data-value="indigo" title="Indigo" aria-label="Indigo"></button>
                   <button type="button" data-value="plum" title="Plum" aria-label="Plum"></button>
+                  <button type="button" data-value="rose" title="Rose" aria-label="Rose"></button>
                   <button type="button" data-value="graphite" title="Graphite" aria-label="Graphite"></button>
+                  <button type="button" data-value="custom" class="swatch-custom" title="Custom colour" aria-label="Custom colour" aria-expanded="false" aria-controls="custom-accent"></button>
+                </div>
+              </div>
+              <div class="custom-accent hidden" id="custom-accent">
+                <div class="cp" id="ca-picker"></div>
+                <div class="ca-side">
+                  <div class="ca-top">
+                    <span class="ca-preview" id="ca-preview" aria-hidden="true"></span>
+                    <div class="ca-field">
+                      <label for="ca-hex">Colour code</label>
+                      <div class="ca-code">
+                        <input type="text" id="ca-hex" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#c96442">
+                        <button class="btn ghost icon-only hidden" id="ca-dropper" type="button" title="Pick a colour from your screen" aria-label="Pick a colour from your screen">
+                          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.5 7l4.5 4.5M14.5 5.5l1.8-1.8a2.47 2.47 0 013.5 3.5L18 9M14.5 9L6 17.5V20h2.5L17 11.5"/></svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                  <span class="ca-error hidden" id="ca-error" role="alert">Use a code like #c96442</span>
+                  <div class="ca-actions">
+                    <button class="btn ghost" id="ca-cancel" type="button">Cancel</button>
+                    <button class="btn primary" id="ca-save" type="button">Use colour</button>
+                  </div>
                 </div>
               </div>
             </div>
             <div class="card">
               <h2>Flow Bar</h2>
+              <div class="setting stack">
+                <div><h3>Style</h3><p>How the bar looks while it listens. Pick one to see it on your screen.</p></div>
+                <div class="segmented wide" id="set-barstyle" role="radiogroup" aria-label="Flow Bar style">
+                  <button type="button" data-value="default" title="Bars that follow your voice">Default</button>
+                  <button type="button" data-value="orb" title="A soft ball that grows as you speak">Orb</button>
+                  <button type="button" data-value="wave" title="A smooth flowing line">Wave</button>
+                  <button type="button" data-value="dots" title="Dots that grow as you speak">Dots</button>
+                  <button type="button" data-value="spectrum" title="Your voice split into low and high tones">Spectrum</button>
+                  <button type="button" data-value="ripple" title="Rings that ripple out when you speak">Ripple</button>
+                  <button type="button" data-value="meter" title="A level meter like studio gear">Meter</button>
+                  <button type="button" data-value="pulse" title="A scrolling trace, like a heart monitor">Pulse</button>
+                  <button type="button" data-value="bloom" title="Petals that open with your low and high tones">Bloom</button>
+                  <button type="button" data-value="mic" title="A mic that fills up as you speak">Mic</button>
+                  <button type="button" data-value="blocks" title="Stacked blocks for each tone, like an equaliser">Blocks</button>
+                  <button type="button" data-value="orbit" title="Dots that circle wider as you speak">Orbit</button>
+                </div>
+              </div>
               <div class="setting">
-                <div><h3>Position</h3><p>Click where the bar should sit on your screen.</p></div>
+                <div><h3>Position</h3><p>Click where the bar should sit. On the left or right edge it stands upright.</p></div>
                 <div class="screen-picker" id="set-position" aria-label="Flow Bar position">
                   <button type="button" data-value="top-left" aria-label="Top left"></button>
                   <button type="button" data-value="top-center" aria-label="Top centre"></button>
@@ -450,7 +496,7 @@
                 <div><h3>Show when idle</h3><p>A small handle stays on screen. Click it to dictate.</p></div>
                 <label class="switch"><input type="checkbox" id="set-flowbar"><span></span></label>
               </div>
-              <div class="row end"><button class="btn ghost" id="preview-bar" type="button">Show me where</button></div>
+              <div class="row end"><button class="btn ghost" id="preview-bar" type="button">Preview</button></div>
             </div>
           </div>
 
@@ -486,6 +532,7 @@
 
   <script src="select.js"></script>
   <script src="provider-editor.js"></script>
+  <script src="color-picker.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

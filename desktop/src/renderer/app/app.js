@@ -1,6 +1,6 @@
 'use strict';
 
-/* global tp, ProviderEditor */
+/* global tp, ProviderEditor, ColorPicker */
 const $ = (id) => document.getElementById(id);
 
 const LANGUAGES = [
@@ -79,8 +79,44 @@ function fmtTime(iso) {
   return d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
-function applyAccent() {
-  document.documentElement.dataset.accent = state.settings?.appearance?.accent || 'clay';
+const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function normalizeHex(value) {
+  const m = HEX.exec(String(value || '').trim());
+  if (!m) return null;
+  const h = m[1].toLowerCase();
+  return `#${h.length === 3 ? [...h].map((c) => c + c).join('') : h}`;
+}
+
+// dark text on light colours, white on the rest
+function textOn(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const l = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  return l > 0.3 ? '#1f1e1d' : '#ffffff';
+}
+
+// preview is a colour being tried in the custom picker, not saved yet
+function applyAccent(preview) {
+  const a = state.settings?.appearance || {};
+  const root = document.documentElement;
+  const saved = normalizeHex(a.customAccent);
+  const custom = preview || (a.accent === 'custom' ? saved : null);
+  root.dataset.accent = custom ? 'custom' : a.accent && a.accent !== 'custom' ? a.accent : 'clay';
+  if (custom) {
+    root.style.setProperty('--accent', custom);
+    root.style.setProperty('--on-accent', textOn(custom));
+  } else {
+    root.style.removeProperty('--accent');
+    root.style.removeProperty('--on-accent');
+  }
+  const swatch = document.querySelector('#set-accent [data-value="custom"]');
+  swatch.classList.toggle('has-color', Boolean(saved));
+  if (saved) swatch.style.setProperty('--custom', saved);
+  else swatch.style.removeProperty('--custom');
 }
 
 async function refreshInfo() {
@@ -98,6 +134,7 @@ function showOnly(which) {
 }
 
 function go(view) {
+  closeCustomAccent();
   if (view.startsWith('settings:')) {
     state.settingsTab = view.split(':')[1];
     view = 'settings';
@@ -261,7 +298,7 @@ async function loadHome() {
   const usage = state.app?.usage || {};
   $('stat-week').textContent = (usage.wordsThisWeek || 0).toLocaleString();
   $('stat-total').textContent = (usage.totalWords || 0).toLocaleString();
-  $('stat-saved').textContent = `${Math.round((usage.totalWords || 0) / 40).toLocaleString()} min`;
+  $('stat-saved').textContent = fmtMinutes((usage.totalWords || 0) / 40);
 
   $('history-off').classList.toggle('hidden', state.settings.saveHistory);
   $('history-off').textContent = 'History is turned off in Settings. New dictations are not saved.';
@@ -282,6 +319,14 @@ function renderHistory() {
       setTimeout(() => { e.target.textContent = 'Copy'; }, 1200);
     };
     const remove = async () => {
+      const text = item.text.length > 80 ? `${item.text.slice(0, 80).trimEnd()}…` : item.text;
+      const sure = await confirmDialog({
+        title: 'Delete this dictation?',
+        message: `"${text}" will be removed from your history. You can't undo this.`,
+        confirmLabel: 'Delete',
+        danger: true,
+      });
+      if (!sure) return;
       await tp.invoke('history:remove', item.id);
       state.history = state.history.filter((h) => h.id !== item.id);
       renderHistory();
@@ -356,8 +401,9 @@ const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`
 function fmtMinutes(min) {
   const m = Math.round(min);
   if (m < 60) return `${m} min`;
+  const hours = Math.floor(m / 60).toLocaleString();
   const rest = m % 60;
-  return rest ? `${Math.floor(m / 60)} h ${rest} min` : `${Math.floor(m / 60)} h`;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
 function niceCeil(v) {
@@ -763,6 +809,13 @@ function renderSnippets(snippets) {
       $('snip-trigger').focus();
     };
     const remove = async () => {
+      const sure = await confirmDialog({
+        title: 'Delete this snippet?',
+        message: `Saying "${s.trigger}" will no longer type its text. You can't undo this.`,
+        confirmLabel: 'Delete',
+        danger: true,
+      });
+      if (!sure) return;
       try {
         await tp.invoke('snippets:remove', s.id);
         loadSnippets();
@@ -816,6 +869,7 @@ function showSettingsTab(name) {
 }
 document.querySelectorAll('#settings-tabs button').forEach((b) => b.addEventListener('click', () => {
   cancelRecording();
+  closeCustomAccent();
   showSettingsTab(b.dataset.tab);
 }));
 
@@ -874,6 +928,7 @@ async function loadSettings() {
   setSegmented('set-accent', a.accent);
   setSegmented('set-position', a.barPosition);
   setSegmented('set-size', a.barSize);
+  setSegmented('set-barstyle', a.barStyle || 'default');
   $('set-margin').value = a.barMargin;
   $('margin-value').textContent = a.barMargin;
   $('set-screen').value = a.barScreen;
@@ -932,16 +987,100 @@ async function deleteApiKey() {
 }
 
 function wireSegmented(id, key) {
-  document.querySelectorAll(`#${id} [data-value]`).forEach((b) => b.addEventListener('click', async () => {
+  document.querySelectorAll(`#${id} [data-value]:not([data-value="custom"])`).forEach((b) => b.addEventListener('click', async () => {
     setSegmented(id, b.dataset.value);
+    if (key === 'accent') closeCustomAccent();
     await saveSetting({ appearance: { [key]: b.dataset.value } });
     if (key === 'accent') applyAccent();
   }));
 }
+
+const customBox = $('custom-accent');
+const customSwatch = document.querySelector('#set-accent [data-value="custom"]');
+
+const picker = ColorPicker.mount($('ca-picker'), { onInput: (hex) => tryCustomAccent(hex) });
+
+// shows a colour in the code box and the preview and tries it on the app; typed codes keep the cursor where it is
+function tryCustomAccent(hex, { typed = false } = {}) {
+  if (!typed) $('ca-hex').value = hex;
+  $('ca-preview').style.background = hex;
+  $('ca-error').classList.add('hidden');
+  applyAccent(hex);
+}
+
+function openCustomAccent() {
+  const a = state.settings.appearance;
+  const start = normalizeHex(a.customAccent)
+    || normalizeHex(getComputedStyle(document.documentElement).getPropertyValue('--accent'))
+    || '#c96442';
+  picker.set(start);
+  $('ca-hex').value = start;
+  $('ca-preview').style.background = start;
+  $('ca-error').classList.add('hidden');
+  customBox.classList.remove('hidden');
+  customSwatch.setAttribute('aria-expanded', 'true');
+  $('ca-hex').focus();
+  $('ca-hex').select();
+}
+
+function closeCustomAccent() {
+  if (customBox.classList.contains('hidden')) return;
+  customBox.classList.add('hidden');
+  customSwatch.setAttribute('aria-expanded', 'false');
+  applyAccent();
+}
+
+async function saveCustomAccent() {
+  const hex = normalizeHex($('ca-hex').value);
+  if (!hex) {
+    $('ca-error').classList.remove('hidden');
+    $('ca-hex').focus();
+    return;
+  }
+  customBox.classList.add('hidden');
+  customSwatch.setAttribute('aria-expanded', 'false');
+  setSegmented('set-accent', 'custom');
+  await saveSetting({ appearance: { accent: 'custom', customAccent: hex } });
+  applyAccent();
+}
+
+customSwatch.addEventListener('click', () => (customBox.classList.contains('hidden') ? openCustomAccent() : closeCustomAccent()));
+$('ca-hex').addEventListener('input', (e) => {
+  const hex = normalizeHex(e.target.value);
+  $('ca-error').classList.add('hidden');
+  if (!hex) return;
+  picker.set(hex);
+  tryCustomAccent(hex, { typed: true });
+});
+customBox.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeCustomAccent();
+    customSwatch.focus();
+  } else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
+    e.preventDefault();
+    saveCustomAccent();
+  }
+});
+// not every Chromium build has the eyedropper, so the button stays hidden without it
+if ('EyeDropper' in window) {
+  $('ca-dropper').classList.remove('hidden');
+  $('ca-dropper').addEventListener('click', async () => {
+    try {
+      const hex = normalizeHex((await new window.EyeDropper().open()).sRGBHex);
+      if (!hex) return;
+      picker.set(hex);
+      tryCustomAccent(hex);
+    } catch {}
+  });
+}
+$('ca-cancel').addEventListener('click', closeCustomAccent);
+$('ca-save').addEventListener('click', saveCustomAccent);
 wireSegmented('set-theme', 'theme');
 wireSegmented('set-accent', 'accent');
 wireSegmented('set-position', 'barPosition');
 wireSegmented('set-size', 'barSize');
+wireSegmented('set-barstyle', 'barStyle');
 $('set-screen').addEventListener('change', (e) => saveSetting({ appearance: { barScreen: e.target.value } }));
 $('set-resultcard').addEventListener('change', (e) => saveSetting({ appearance: { resultCard: e.target.value } }));
 $('set-margin').addEventListener('input', (e) => { $('margin-value').textContent = e.target.value; });

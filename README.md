@@ -49,7 +49,7 @@ No account and no TalkPeak server. You paste your own API key ([Groq's is free](
 | **The right tone per app** | Formal in email, casual in Slack, very casual in texts. Set it once for each kind of app. |
 | **Speak one, type another** | Talk in Hindi and get English, or any of 26 languages. Mixed-language speech works too. |
 | **Any key, any mouse button** | Push to talk, hands-free (or double tap), Press Enter, paste last and copy last. Record any key, combination or mouse button. |
-| **Flow Bar** | A small pill with a live waveform that never steals focus. Put it in any of 8 positions, in 3 sizes. |
+| **Flow Bar** | A small bar with a live waveform that never steals focus. Pick from 12 styles (bars, orb, wave, dots, spectrum, ripple, meter, pulse, bloom, mic, blocks, orbit), 8 positions and 3 sizes. On the left or right edge it stands upright. |
 | **Text card** | If there's no text box to type into, your words go to the clipboard and show up with a Copy button. |
 | **Insights** | Words per day, speaking speed, streak, time saved and the apps you dictate into most. |
 | **Your dictionary and snippets** | Names and jargon spelled your way. Say "my calendar link" and the full URL is typed. |
@@ -81,7 +81,7 @@ No account and no TalkPeak server. You paste your own API key ([Groq's is free](
         <source media="(prefers-color-scheme: dark)" srcset="website/assets/screens/appearance-dark.jpg">
         <img src="website/assets/screens/appearance-light.jpg" alt="Appearance settings">
       </picture>
-      <p><b>Make it yours.</b> Light, dark or system theme, five accent colours, and the Flow Bar wherever you want it.</p>
+      <p><b>Make it yours.</b> Light, dark or system theme, 11 accent colours or one of your own, 12 Flow Bar styles, and the bar wherever you want it.</p>
     </td>
     <td width="50%" valign="top">
       <picture>
@@ -165,7 +165,7 @@ The dictation engine (`presets.js`, `prompts.js`, `text.js`) lives in `desktop/s
 ### Releasing
 
 1. Bump `version` in `desktop/package.json` and `mobile/app.json`, then run `npm run dist:win` in `desktop/`.
-2. Create a GitHub release with the same version tag, for example `v1.0.1`.
+2. Create a GitHub release with the same version tag, for example `v1.1.1`.
 3. Upload the installers, their `.blockmap` files and `latest.yml` from `desktop/dist`.
 
 Installed copies find the new release, download it in the background and offer to install it. To try the update screens without a real release, run `npm start -- --fake-update`.

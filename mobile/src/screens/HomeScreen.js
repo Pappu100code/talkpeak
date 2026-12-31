@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, Pressable, ScrollView, Share, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Animated, Easing, Pressable, ScrollView, Share, Text, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import { Button, Card, H2, Muted, Segmented, Title } from '../components/ui';
@@ -236,7 +236,15 @@ export default function HomeScreen({ settings, updateSettings, onNeedSetup }) {
           <Text selectable style={{ color: t.ink, lineHeight: 21 }} numberOfLines={6}>{h.text}</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             <Button title="Copy" kind="ghost" small onPress={() => Clipboard.setStringAsync(h.text)} />
-            <Button title="Delete" kind="ghost" small onPress={async () => setHistory(await removeHistory(h.id))} />
+            <Button
+              title="Delete"
+              kind="ghost"
+              small
+              onPress={() => Alert.alert('Delete this dictation?', "You can't undo this.", [
+                { text: 'Cancel', style: 'cancel' },
+                { text: 'Delete', style: 'destructive', onPress: async () => setHistory(await removeHistory(h.id)) },
+              ])}
+            />
           </View>
         </Card>
       ))}

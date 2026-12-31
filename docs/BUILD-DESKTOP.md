@@ -75,17 +75,17 @@ npm run dist:mac
 
 electron-builder finds the certificate in your Keychain, signs the app with the hardened runtime and the entitlements in `build/entitlements.mac.plist` (JIT, microphone, native module loading), and sends it to Apple for notarization. Notarization usually takes 2 to 10 minutes.
 
-### Windows: code-signing certificate
+### Windows: signing and SmartScreen
 
-Buy an OV or EV code-signing certificate (Sectigo, DigiCert, SSL.com), or use Azure Trusted Signing, which is cheaper. With a `.pfx` file:
+An unsigned installer shows "Windows protected your PC" with "Unknown publisher", and Windows 11's Smart App Control can block it completely. The publisher name in that dialog comes only from a code-signing certificate, so setting `author` in `package.json` doesn't change it.
 
-```powershell
-$env:CSC_LINK = "C:\path\to\cert.pfx"
-$env:CSC_KEY_PASSWORD = "your-password"
-npm run dist:win
-```
+| Option | Cost | What users see |
+|---|---|---|
+| Microsoft Store (MSIX package) | Free developer account | No SmartScreen warning. Microsoft signs the package. |
+| OV code-signing certificate | About $150–300 a year | Your verified name as the publisher. New downloads still warn until they build reputation, which can take weeks. |
+| Azure Artifact Signing | About $9.99 a month | Same as OV. Individual developers must be in the USA or Canada. |
 
-EV certificates and Azure Trusted Signing remove the SmartScreen warning straight away. OV certificates build reputation over time.
+EV certificates no longer skip the SmartScreen warning (this changed in 2024), so they aren't worth the extra cost for that. Since June 2023 a certificate's private key must stay on a hardware token or a cloud HSM, so certificate authorities no longer hand out `.pfx` files. See Microsoft's [code signing options](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options).
 
 ## 5. Publish a release
 

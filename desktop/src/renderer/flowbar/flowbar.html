@@ -6,7 +6,7 @@
   <title>TalkPeak Flow Bar</title>
   <link rel="stylesheet" href="flowbar.css">
 </head>
-<body>
+<body data-style="default" data-accent="clay" data-v="bottom" data-h="center">
   <div id="card" class="card hidden" role="dialog" aria-label="Dictated text">
     <div class="card-head">
       <span class="card-title" id="card-title">Typed for you</span>
@@ -26,7 +26,7 @@
   </div>
 
   <div id="pill" class="pill idle" role="status" aria-live="polite">
-    <div class="handle only-idle" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="handle only-idle" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <div class="hint only-idle">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></svg>
       <span id="hint">Hold Right Ctrl to dictate</span>
@@ -36,7 +36,34 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg>
     </button>
     <span id="mode" class="mode only-recording hidden">Hands-free</span>
-    <div id="wave" class="wave only-recording" aria-hidden="true"></div>
+    <div id="wave" class="wave viz v-bars" aria-hidden="true"></div>
+    <svg id="line" class="line viz v-line" viewBox="0 0 112 28" aria-hidden="true"><path/><path/><path/></svg>
+    <span id="orb" class="orb viz v-orb" aria-hidden="true"><i></i></span>
+    <span id="ripple" class="ripple viz v-ripple" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
+    <div id="spectrum" class="spectrum viz v-spectrum" aria-hidden="true"></div>
+    <div id="meter" class="meter viz v-meter" aria-hidden="true"></div>
+    <svg id="trace" class="trace viz v-trace" viewBox="0 0 112 28" aria-hidden="true">
+      <defs>
+        <linearGradient id="trace-fade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="112" y2="0">
+          <stop offset="0" stop-color="currentColor" stop-opacity="0"/>
+          <stop offset="0.4" stop-color="currentColor" stop-opacity="0.55"/>
+          <stop offset="1" stop-color="currentColor"/>
+        </linearGradient>
+      </defs>
+      <path stroke="url(#trace-fade)"/>
+      <circle r="2.4" cx="109" cy="14"/>
+    </svg>
+    <span id="bloom" class="bloom viz v-bloom" aria-hidden="true"></span>
+    <svg id="mic" class="mic viz v-mic" viewBox="0 0 40 28" aria-hidden="true">
+      <defs><clipPath id="mic-body"><rect x="15" y="2" width="10" height="15" rx="5"/></clipPath></defs>
+      <path class="mic-wave far" d="M5 5q-5 9 0 18M35 5q5 9 0 18"/>
+      <path class="mic-wave near" d="M9 8q-3 6 0 12M31 8q3 6 0 12"/>
+      <g clip-path="url(#mic-body)"><rect class="mic-fill" x="15" y="2" width="10" height="15"/></g>
+      <rect class="mic-shell" x="15" y="2" width="10" height="15" rx="5"/>
+      <path class="mic-shell" d="M11 12a9 9 0 0018 0M20 21v4M16 25h8"/>
+    </svg>
+    <div id="blocks" class="blocks viz v-blocks" aria-hidden="true"></div>
+    <span id="orbit" class="orbit viz v-orbit" aria-hidden="true"><i></i><i></i><i></i></span>
     <span id="timer" class="timer only-recording">0:00</span>
     <button id="stop" class="round accent only-recording" type="button" title="Finish" aria-label="Finish dictation">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>

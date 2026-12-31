@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('flowbar', {
   onCancel: (cb) => ipcRenderer.on('flowbar:cancel', () => cb()),
   onState: (cb) => ipcRenderer.on('flowbar:state', (_e, state) => cb(state || {})),
   onAppearance: (cb) => ipcRenderer.on('flowbar:appearance', (_e, a) => cb(a || {})),
+  onDemo: (cb) => ipcRenderer.on('flowbar:demo', (_e, d) => cb(d || {})),
   sendAudio: (payload) => ipcRenderer.send('flowbar:audio', payload),
   error: (message) => ipcRenderer.send('flowbar:error', message),
   click: () => ipcRenderer.send('flowbar:click'),

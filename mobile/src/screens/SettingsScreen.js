@@ -134,7 +134,15 @@ export default function SettingsScreen({ settings, updateSettings, onKeyRemoved 
           }} />
           {lib.snippets.map((s) => (
             <Row key={s.id} title={`"${s.trigger}"`} sub={s.expansion}>
-              <Button title="Delete" kind="ghost" small onPress={() => changeLib({ ...lib, snippets: lib.snippets.filter((x) => x.id !== s.id) })} />
+              <Button
+                title="Delete"
+                kind="ghost"
+                small
+                onPress={() => Alert.alert('Delete this snippet?', `Saying "${s.trigger}" will no longer type its text.`, [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Delete', style: 'destructive', onPress: () => changeLib({ ...lib, snippets: lib.snippets.filter((x) => x.id !== s.id) }) },
+                ])}
+              />
             </Row>
           ))}
         </Card>
