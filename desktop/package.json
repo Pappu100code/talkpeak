@@ -1,7 +1,7 @@
 {
   "name": "talkpeak-desktop",
   "productName": "TalkPeak",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "TalkPeak: hold a key, speak, and clean text is typed into any app.",
   "author": "Spovyn",
   "license": "MIT",
@@ -87,6 +87,7 @@
       ],
       "artifactName": "TalkPeak-Setup-${arch}.${ext}"
     },
+    "afterPack": "./build/after-pack.js",
     "appxManifestCreated": "./build/appx-manifest.js",
     "appx": {
       "identityName": "Spovyn.TalkPeak",

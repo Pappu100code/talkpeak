@@ -47,7 +47,14 @@ jobs:
           WIN_CSC_LINK: ${{ secrets.WIN_CERT_PFX_BASE64 }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CERT_P12_BASE64 != '' }}
-        run: npx electron-builder ${{ matrix.args }} --publish always
+        # a secret that isn't set still arrives as an empty variable, and electron-builder then
+        # looks for a certificate at an empty path ("desktop not a file"), so drop the empty ones
+        shell: bash
+        run: |
+          for name in CSC_LINK CSC_KEY_PASSWORD WIN_CSC_LINK WIN_CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [ -z "${!name}" ]; then unset "$name"; fi
+          done
+          npx electron-builder ${{ matrix.args }} --publish always
       # the Store packages aren't attached to the release (people can't install them from there);
       # download them from this run's page and upload them in Partner Center, or let the store job below do it
       - name: Build Microsoft Store packages

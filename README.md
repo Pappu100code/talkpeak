@@ -118,7 +118,7 @@ Pick by speed, not by vendor. Each TalkPeak model maps to a speech model and a w
 | Platform | Get it |
 |---|---|
 | **Windows 10 and 11** | [`TalkPeak-Setup-x64.exe`](../../releases/latest/download/TalkPeak-Setup-x64.exe) |
-| **macOS** (Apple Silicon and Intel) | Build from source for now, see [docs/BUILD-DESKTOP.md](docs/BUILD-DESKTOP.md) |
+| **macOS** (Apple Silicon and Intel) | [`TalkPeak-mac-arm64.dmg`](../../releases/latest/download/TalkPeak-mac-arm64.dmg) (Apple Silicon) or [`TalkPeak-mac-x64.dmg`](../../releases/latest/download/TalkPeak-mac-x64.dmg) (Intel). The first time, right-click TalkPeak in Applications and choose **Open**. |
 | **Linux** (X11) | [`TalkPeak-linux-x86_64.AppImage`](../../releases/latest/download/TalkPeak-linux-x86_64.AppImage) or [`TalkPeak-linux-amd64.deb`](../../releases/latest/download/TalkPeak-linux-amd64.deb) |
 | **Android 8+** | [`TalkPeak-android.apk`](../../releases/latest/download/TalkPeak-android.apk) |
 | **iPhone** (iOS 15+) | TestFlight, see [docs/MOBILE.md](docs/MOBILE.md) |

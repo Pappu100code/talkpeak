@@ -3,8 +3,8 @@ const REPO = 'Pappu100code/talkpeak';
 (function () {
   const base = `https://github.com/${REPO}/releases/latest/download`;
   // must match artifactName in desktop/package.json
+  // Mac goes to the release page: a browser can't tell Apple Silicon from Intel, and each needs its own file
   const FILES = {
-    mac: 'TalkPeak-mac-arm64.dmg',
     windows: 'TalkPeak-Setup-x64.exe',
     linux: 'TalkPeak-linux-x86_64.AppImage',
     android: 'TalkPeak-android.apk',

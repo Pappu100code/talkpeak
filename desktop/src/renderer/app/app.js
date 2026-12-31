@@ -1072,9 +1072,9 @@ async function loadSettings() {
   $('set-login').checked = s.launchAtLogin;
   $('set-history').checked = s.saveHistory;
   $('set-autoupdate').checked = s.autoUpdate !== false;
-  // neither works in the Microsoft Store version, so don't offer them there
+  // the Store version can't do either, and unsigned Mac builds can't install their own updates
   $('set-login').closest('.setting').classList.toggle('hidden', Boolean(state.info.store));
-  $('set-autoupdate').closest('.setting').classList.toggle('hidden', Boolean(state.info.store));
+  $('set-autoupdate').closest('.setting').classList.toggle('hidden', !state.info.selfUpdate);
   $('app-version').textContent = `TalkPeak ${state.info.version} · ${state.info.platform}`;
 
   ProviderEditor.mount($('settings-provider'), {

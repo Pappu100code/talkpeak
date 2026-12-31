@@ -1,3 +1,7 @@
+## New in 1.2.1
+- **TalkPeak for Mac**, for Macs with Apple Silicon (M1 and later) and with Intel
+- Everything from 1.2 is below
+
 ## What's new in 1.2
 
 ### Transcribe (new page)
@@ -30,6 +34,8 @@
 | Windows (most PCs) | `TalkPeak-Setup-x64.exe` |
 | Windows on ARM | `TalkPeak-Setup-arm64.exe` |
 | Windows, not sure which | `TalkPeak-Setup.exe` (it installs the right one for your PC) |
+| Mac with Apple Silicon (M1 and later) | `TalkPeak-mac-arm64.dmg` |
+| Mac with Intel | `TalkPeak-mac-x64.dmg` |
 | Linux, any distro | `TalkPeak-linux-x86_64.AppImage` |
 | Ubuntu or Debian | `TalkPeak-linux-amd64.deb` |
 | Linux on ARM | `TalkPeak-linux-arm64.AppImage` or `TalkPeak-linux-arm64.deb` |
@@ -40,3 +46,5 @@ The `.yml` and `.blockmap` files are for automatic updates. You don't need to do
 If you already have TalkPeak, it downloads this update by itself. Click **Install update** at the top of the window when it appears.
 
 Windows may say "Windows protected your PC" for the files here because they aren't code-signed. Click **More info**, then **Run anyway**.
+
+On a Mac, TalkPeak isn't signed with an Apple certificate yet. The first time, open the `.dmg`, drag TalkPeak to Applications, then right-click it there and choose **Open**, and **Open** again. If macOS still blocks it, go to **System Settings → Privacy & Security** and click **Open Anyway**. Mac updates aren't automatic yet, so download new versions from this page.
