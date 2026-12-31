@@ -24,13 +24,13 @@ function chunk(type, data) {
   crc.writeUInt32BE(crc32(td));
   return Buffer.concat([len, td, crc]);
 }
-function encodePng(size, rgba) {
-  const stride = size * 4 + 1;
-  const raw = Buffer.alloc(stride * size);
-  for (let y = 0; y < size; y++) rgba.copy(raw, y * stride + 1, y * size * 4, (y + 1) * size * 4);
+function encodePng(width, height, rgba) {
+  const stride = width * 4 + 1;
+  const raw = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) rgba.copy(raw, y * stride + 1, y * width * 4, (y + 1) * width * 4);
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
   ihdr[8] = 8;
   ihdr[9] = 6;
   return Buffer.concat([
@@ -65,7 +65,7 @@ function onWave(x, y, halfWidth) {
   return false;
 }
 
-function render(size, mode) {
+function draw(size, mode) {
   const ss = 4;
   const out = Buffer.alloc(size * size * 4);
   const view = mode === 'app' || mode === 'square' ? { x0: 0, y0: 0, span: 64, half: 2.5 }
@@ -100,7 +100,19 @@ function render(size, mode) {
       }
     }
   }
-  return encodePng(size, out);
+  return out;
+}
+
+const render = (size, mode) => encodePng(size, size, draw(size, mode));
+
+// the wide Store tile: the icon in the middle, the rest left clear so the tile colour shows
+function wide(width, height, iconSize) {
+  const icon = draw(iconSize, 'app');
+  const out = Buffer.alloc(width * height * 4);
+  const left = Math.round((width - iconSize) / 2);
+  const top = Math.round((height - iconSize) / 2);
+  for (let y = 0; y < iconSize; y++) icon.copy(out, ((top + y) * width + left) * 4, y * iconSize * 4, (y + 1) * iconSize * 4);
+  return encodePng(width, height, out);
 }
 
 const write = (rel, buf) => {
@@ -120,3 +132,11 @@ write('website/assets/apple-touch-icon.png', render(180, 'app'));
 write('mobile/assets/icon.png', render(1024, 'square'));
 write('mobile/assets/splash-icon.png', render(400, 'app'));
 write('mobile/assets/adaptive-icon.png', render(1024, 'foreground'));
+// Microsoft Store tiles; the targetsize ones keep the taskbar and Start icons sharp and without a coloured plate
+write('desktop/build/appx/StoreLogo.png', render(50, 'app'));
+write('desktop/build/appx/Square44x44Logo.png', render(44, 'app'));
+write('desktop/build/appx/Square150x150Logo.png', render(150, 'app'));
+write('desktop/build/appx/Wide310x150Logo.png', wide(310, 150, 96));
+for (const size of [16, 24, 32, 48, 256]) {
+  write(`desktop/build/appx/Square44x44Logo.targetsize-${size}_altform-unplated.png`, render(size, 'app'));
+}

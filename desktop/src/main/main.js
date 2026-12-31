@@ -18,6 +18,8 @@ const activeApp = require('./activeApp');
 const typer = require('./typer');
 
 const isMac = process.platform === 'darwin';
+// the Microsoft Store updates its own copy, and a Store app can't add itself to the Windows startup list
+const fromStore = Boolean(process.windowsStore);
 const RENDERER = path.join(__dirname, '..', 'renderer');
 const ASSETS = path.join(__dirname, '..', '..', 'assets');
 
@@ -617,6 +619,7 @@ function registerIpc() {
   handle('app:info', () => ({
     version: app.getVersion(),
     platform: process.platform,
+    store: fromStore,
     holdKeyLabel: holdKeyLabel(),
     bindings: bindings(),
     bindingLabels: bindingLabels(),
@@ -685,7 +688,7 @@ function registerIpc() {
   handle('settings:set', (patch) => {
     const clean = validatePatch(patch);
     const next = settingsStore.set(clean);
-    if ('launchAtLogin' in clean) {
+    if ('launchAtLogin' in clean && !fromStore) {
       app.setLoginItemSettings({ openAtLogin: clean.launchAtLogin, openAsHidden: true, args: ['--hidden'] });
     }
     if ('appearance' in clean) {
@@ -841,7 +844,7 @@ function updateReady(version) {
 }
 
 function checkForUpdates() {
-  if (!settings().autoUpdate) return;
+  if (!settings().autoUpdate || fromStore) return;
   if (!app.isPackaged) {
     if (process.argv.includes('--fake-update')) simulateUpdate();
     return;

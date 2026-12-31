@@ -164,11 +164,11 @@ The dictation engine (`presets.js`, `prompts.js`, `text.js`) lives in `desktop/s
 
 ### Releasing
 
-1. Bump `version` in `desktop/package.json` and `mobile/app.json`, then run `npm run dist:win` in `desktop/`.
-2. Create a GitHub release with the same version tag, for example `v1.1.1`.
-3. Upload the installers, their `.blockmap` files and `latest.yml` from `desktop/dist`.
+1. Bump `version` in `desktop/package.json`, `mobile/package.json` and `mobile/app.json`, and write what's new in `desktop/build/release-notes.md`.
+2. Commit, then push a tag with the same version, for example `git tag v1.1.2` and `git push origin v1.1.2`.
+3. GitHub Actions builds every installer, puts them in a new release and adds the notes as its description. The Microsoft Store packages are saved on the run's page as **store-packages**. Upload them in Partner Center, or set up the `store` job in [`.github/workflows/release.yml`](.github/workflows/release.yml) to submit them for you.
 
-Installed copies find the new release, download it in the background and offer to install it. To try the update screens without a real release, run `npm start -- --fake-update`.
+Installed copies find the new release, download it in the background and offer to install it. `npm run dist:store` builds the Store packages on your own PC, and `npm start -- --fake-update` plays the update screens without a real release.
 
 ## Good to know
 

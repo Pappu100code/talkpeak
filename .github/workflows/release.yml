@@ -48,6 +48,18 @@ jobs:
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CERT_PASSWORD }}
           CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.MAC_CERT_P12_BASE64 != '' }}
         run: npx electron-builder ${{ matrix.args }} --publish always
+      # the Store packages aren't attached to the release (people can't install them from there);
+      # download them from this run's page and upload them in Partner Center, or let the store job below do it
+      - name: Build Microsoft Store packages
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        run: npx electron-builder --win appx --x64 --arm64 --publish never
+      - name: Keep the Store packages
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-packages
+          path: desktop/dist/*.appx
 
   android:
     runs-on: ubuntu-latest
@@ -90,3 +102,30 @@ jobs:
         with:
           tag_name: ${{ steps.version.outputs.tag }}
           body_path: desktop/build/release-notes.md
+
+  # Sends the Store packages to Partner Center as a new submission. It only runs once the repository variable
+  # MSSTORE_PRODUCT_ID is set, and it needs the app to be live in the Store already plus four secrets:
+  # AZURE_AD_TENANT_ID, AZURE_AD_APPLICATION_CLIENT_ID, AZURE_AD_APPLICATION_SECRET and SELLER_ID.
+  store:
+    needs: desktop
+    if: ${{ !cancelled() && vars.MSSTORE_PRODUCT_ID != '' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: store-packages
+          path: store
+      - name: Bundle both architectures into one upload
+        shell: pwsh
+        run: |
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          & $makeappx.FullName bundle /d store /p TalkPeak.msixbundle /o
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path TalkPeak.msixbundle -DestinationPath TalkPeak.zip
+          Rename-Item TalkPeak.zip TalkPeak.msixupload
+      - uses: microsoft/microsoft-store-apppublisher@v1.1
+      - name: Submit to the Microsoft Store
+        shell: pwsh
+        run: |
+          msstore reconfigure --tenantId "${{ secrets.AZURE_AD_TENANT_ID }}" --sellerId "${{ secrets.SELLER_ID }}" --clientId "${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}" --clientSecret "${{ secrets.AZURE_AD_APPLICATION_SECRET }}"
+          msstore publish . --inputFile TalkPeak.msixupload --appId "${{ vars.MSSTORE_PRODUCT_ID }}" --replacePackages
